@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="hero">
+    <h1>Imagine it failed.<br><span>Then prevent it.</span></h1>
+    <p>Six cooperating agents write the failure story of your plan, rank the risks, and turn the biggest ones into owned, dated actions.</p>
+  </div>
+  <div class="card">
+    <h2>Log in</h2>
+    <form method="post">{% csrf_token %}
+      {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      {% include "partials/field.html" with field=form.username %}
+      {% include "partials/field.html" with field=form.password %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-primary btn-block" type="submit">Log in</button>
+    </form>
+    {% if google_enabled %}{% include "accounts/_google_button.html" %}{% endif %}
+    <p class="muted small" style="text-align:center">or</p>
+    <a class="btn btn-block" href="{% url 'demo' %}">Try the demo plan (no sign-up)</a>
+    <p class="small muted" style="margin-top:16px">New here? <a href="{% url 'signup' %}">Create an account</a></p>
+  </div>
+</div>
+{% endblock %}

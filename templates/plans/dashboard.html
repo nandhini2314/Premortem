@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}My Plans{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My Plans</h1><p class="muted" style="margin:0">Everything that could go wrong, in one place.</p></div>
+  <a class="btn btn-primary" href="{% url 'plan_create' %}">+ New plan</a>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:22px">
+  <div class="card stat"><div class="num">{{ stats.active }}</div><div class="lbl">Active plans</div></div>
+  <div class="card stat"><div class="num">{{ stats.high }}</div><div class="lbl">High risks</div></div>
+  <div class="card stat"><div class="num">{{ stats.due_week }}</div><div class="lbl">Mitigations due this week</div></div>
+  <div class="card stat"><div class="num">{% if stats.avg_health is not None %}{{ stats.avg_health }}{% else %}–{% endif %}</div><div class="lbl">Avg. plan health (0–100)</div></div>
+</div>
+
+<div class="grid grid-2">
+  <section>
+    <h2>Your plans</h2>
+    {% for c in cards %}
+    <div class="card">
+      <div class="page-head" style="margin-bottom:8px">
+        <div>
+          <h3 style="font-size:1.1rem;margin:0"><a href="{{ c.plan.get_absolute_url }}">{{ c.plan.name }}</a></h3>
+          <span class="chip brand">{{ c.plan.get_template_display }}</span>
+          {% if c.plan.status == 'draft' %}<span class="chip">Draft</span>{% elif c.plan.status == 'archived' %}<span class="chip">Archived</span>{% endif %}
+          {% if c.triggered %}<span class="chip warn">{{ c.triggered }} signal{{ c.triggered|pluralize }} triggered</span>{% endif %}
+        </div>
+        {% if c.plan.status == 'draft' %}<a class="btn btn-sm" href="{% url 'plan_intake' c.plan.pk %}">Continue intake</a>
+        {% else %}<a class="btn btn-sm" href="{{ c.plan.get_absolute_url }}">Open</a>{% endif %}
+      </div>
+      {% if c.count %}
+      <div class="bar-row"><span>Risk</span><div class="bar risk"><span style="width:{{ c.pct_total }}%"></span></div><b>{{ c.total }}</b></div>
+      <div class="bar-row"><span>Residual</span><div class="bar resid"><span style="width:{{ c.pct_residual }}%"></span></div><b>{{ c.residual }}</b></div>
+      <div class="muted small">{{ c.count }} risks · {{ c.high }} high · health {{ c.health }}/100</div>
+      {% else %}<div class="muted small">No analysis yet.</div>{% endif %}
+    </div>
+    {% empty %}
+    <div class="card empty"><h3>No plans yet</h3><p>Pick a template and let the agents imagine how it could fail.</p><a class="btn btn-primary" href="{% url 'plan_create' %}">Start your first plan</a></div>
+    {% endfor %}
+    <p class="small"><a href="?archived={% if show_archived %}0{% else %}1{% endif %}">{% if show_archived %}Hide{% else %}Show{% endif %} archived plans</a></p>
+  </section>
+  <aside>
+    <h2>Upcoming mitigations</h2>
+    <div class="card">
+      {% for m in upcoming %}
+      <div class="signal">
+        <div><div style="font-weight:600">{{ m.title|truncatechars:60 }}</div>
+          <div class="muted small">{{ m.risk.plan.name }} · {{ m.risk.code }} · <span {% if m.is_overdue %}style="color:var(--high);font-weight:700"{% endif %}>{% if m.due_date %}due {{ m.due_date|date:"M j" }}{% if m.is_overdue %} (overdue){% endif %}{% else %}no date{% endif %}</span></div></div>
+        <form method="post" action="{% url 'mitigation_status' m.risk.plan_id m.pk %}">{% csrf_token %}<input type="hidden" name="status" value="done"><input type="hidden" name="next" value="{% url 'dashboard' %}"><button class="btn btn-sm" title="Mark as done">✓ Done</button></form>
+      </div>
+      {% empty %}<p class="muted small" style="margin:0">Nothing due. Accepted mitigations appear here.</p>{% endfor %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

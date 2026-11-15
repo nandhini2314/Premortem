@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Intake · {{ plan.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="muted small">{{ plan.get_template_display }}</div><h1>{{ plan.name }}</h1></div></div>
+<div class="stepper" aria-label="Progress">
+  {% for n, label in steps %}
+  <a class="step {% if n == step %}on{% elif n < step %}done{% endif %}" href="?step={{ n }}" style="text-decoration:none"><i>{% if n < step %}✓{% else %}{{ n }}{% endif %}</i>{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="card" style="max-width:760px">
+{% if step == 4 %}
+  <h2>Review and run the agents</h2>
+  <table>
+    <tr><th>Goal</th><td>{{ plan.goal|default:"—" }}</td></tr>
+    <tr><th>Target date</th><td>{{ plan.launch_date|default:"—" }}</td></tr>
+    <tr><th>Budget</th><td>{% if plan.budget is not None %}${{ plan.budget }}{% else %}Not given — the agents will flag it{% endif %}</td></tr>
+    <tr><th>Team size</th><td>{{ plan.team_size }}</td></tr>
+    <tr><th>Constraints</th><td>{{ plan.constraints|default:"None" }}</td></tr>
+    {% for a in answers %}<tr><th>Interviewer: {{ a.question|truncatechars:50 }}</th><td>{% if a.answer %}{{ a.answer }}{% else %}<span class="muted">Skipped (flagged for later)</span>{% endif %}</td></tr>{% endfor %}
+  </table>
+  {% if not ready %}<div class="msg warning" style="margin-top:14px">Goal and target date are required. Go back to steps 1–2.</div>{% endif %}
+  <div class="actions" style="margin-top:18px; justify-content:space-between">
+    <a class="btn" href="?step=3">Back</a>
+    {% if ready %}{% include "partials/run_form.html" with label="Run the agents" tone_toggle=True %}{% endif %}
+  </div>
+  <p class="muted small">The run takes a few seconds with offline rules and up to a minute with an AI model. Please keep this page open.</p>
+{% else %}
+  <form method="post">{% csrf_token %}
+    {% if step == 1 %}<h2>1 · Goal</h2>{% elif step == 2 %}<h2>2 · Timeline and budget</h2>{% else %}<h2>3 · Interviewer follow-up questions</h2>
+      <div class="agent-panel" style="margin-bottom:16px"><b>Interviewer agent</b><div class="small">Answer what you can; skipped questions are flagged so the agents treat that area as uncertain.</div></div>{% endif %}
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% if step == 2 %}
+      <div class="form-row">{% include "partials/field.html" with field=form.launch_date %}{% include "partials/field.html" with field=form.budget %}{% include "partials/field.html" with field=form.team_size %}</div>
+      {% include "partials/field.html" with field=form.constraints %}
+      <div class="help" style="margin:-8px 0 12px">Tip: rough numbers are fine. The agents will flag what is missing.</div>
+    {% else %}{% for field in form %}{% include "partials/field.html" with field=field %}{% endfor %}{% endif %}
+    <div class="actions" style="justify-content:space-between;margin-top:8px">
+      <span>{% if step > 1 %}<a class="btn" href="?step={{ step|add:'-1' }}">Back</a>{% endif %}</span>
+      <span class="actions"><button class="btn" name="save_draft" value="1" type="submit">Save draft</button><button class="btn btn-primary" type="submit">Next</button></span>
+    </div>
+  </form>
+{% endif %}
+</div>
+{% endblock %}

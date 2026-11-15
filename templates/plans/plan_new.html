@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}New plan{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Start a new pre-mortem</h1><p class="muted" style="margin:0">Step 1 of 2: choose a template. You can change details later.</p></div></div>
+<form method="post">{% csrf_token %}
+  <div class="template-grid" role="radiogroup" aria-label="Template">
+    {% for value, title, blurb in cards %}
+    <label><input type="radio" name="template" value="{{ value }}" {% if form.template.value == value %}checked{% endif %}>
+      <div class="tcard"><div class="ico">{% if value == 'event' %}🎪{% elif value == 'business' %}🏪{% elif value == 'software' %}💻{% else %}📝{% endif %}</div><strong>{{ title }}</strong><span class="muted small">{{ blurb }}</span></div></label>
+    {% endfor %}
+  </div>
+  {{ form.template.errors }}
+  <div class="card">
+    {% include "partials/field.html" with field=form.name %}
+    {% include "partials/field.html" with field=form.description %}
+    <details><summary>Preview: the Interviewer will ask questions like these</summary>
+      <div class="reason"><b>Event:</b> {{ questions.event.0 }}<br><b>Business:</b> {{ questions.business.0 }}<br><b>Software:</b> {{ questions.software.0 }}<br><b>Custom:</b> {{ questions.custom.0 }}</div></details>
+  </div>
+  <div class="actions" style="margin-top:18px"><a class="btn" href="{% url 'dashboard' %}">Cancel</a><button class="btn btn-primary" type="submit">Continue</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ plan.name }}{% endblock %}
+{% block content %}
+<div class="plan-head">
+  <div class="page-head" style="margin-bottom:0">
+    <div>
+      <div class="muted small"><a href="{% url 'dashboard' %}">My Plans</a> / {{ plan.get_template_display }}</div>
+      <h1>{{ plan.name }}</h1>
+    </div>
+    <div class="actions">
+      {% if plan.latest_run %}<span class="chip brand">Run #{{ plan.latest_run.number }} · {{ plan.latest_run.get_mode_display|truncatechars:22 }}</span>{% endif %}
+    </div>
+  </div>
+  <nav class="tabs" aria-label="Plan sections">
+    {% with t=active_tab %}
+    <a href="{% url 'plan_overview' plan.pk %}" class="{% if t == 'overview' %}on{% endif %}">Overview</a>
+    <a href="{% url 'plan_story' plan.pk %}" class="{% if t == 'story' %}on{% endif %}">Story</a>
+    <a href="{% url 'risk_list' plan.pk %}" class="{% if t == 'risks' %}on{% endif %}">Risks</a>
+    <a href="{% url 'plan_heatmap' plan.pk %}" class="{% if t == 'heatmap' %}on{% endif %}">Heatmap</a>
+    <a href="{% url 'plan_mitigations' plan.pk %}" class="{% if t == 'mitigations' %}on{% endif %}">Mitigations</a>
+    <a href="{% url 'plan_transcript' plan.pk %}" class="{% if t == 'transcript' %}on{% endif %}">Transcript</a>
+    <a href="{% url 'plan_health' plan.pk %}" class="{% if t == 'health' %}on{% endif %}">Health</a>
+    {% endwith %}
+  </nav>
+</div>
+{% block plan_content %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "plan_base.html" %}
+{% block plan_content %}
+{% if not runs %}<div class="card empty"><p>Run the agents to start tracking plan health.</p></div>{% else %}
+<div class="grid grid-2">
+  <div class="card"><h2>Total vs. residual risk by run</h2>
+    <svg viewBox="0 0 {{ w }} {{ h }}" width="100%" role="img" aria-label="Line chart of total and residual risk score per run">
+      <line x1="{{ pad }}" y1="{{ h|add:'-36' }}" x2="{{ w|add:'-36' }}" y2="{{ h|add:'-36' }}" stroke="#cfd3e6"/><line x1="{{ pad }}" y1="{{ pad }}" x2="{{ pad }}" y2="{{ h|add:'-36' }}" stroke="#cfd3e6"/>
+      <text x="4" y="{{ pad|add:'4' }}" font-size="11" fill="#636a85">{{ peak }}</text><text x="14" y="{{ h|add:'-32' }}" font-size="11" fill="#636a85">0</text>
+      <polyline fill="none" stroke="#e11d48" stroke-width="2.5" points="{{ total_line }}"/><polyline fill="none" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6 4" points="{{ resid_line }}"/>
+      {% for p in pts %}<circle cx="{{ p.x }}" cy="{{ p.yt }}" r="4.5" fill="#e11d48"><title>Run {{ p.run.number }}: total {{ p.run.total_score }}</title></circle>
+      <circle cx="{{ p.x }}" cy="{{ p.yr }}" r="4.5" fill="#16a34a"><title>Run {{ p.run.number }}: residual {{ p.run.residual_score }}</title></circle>
+      <text x="{{ p.x }}" y="{{ h|add:'-16' }}" font-size="11" text-anchor="middle" fill="#636a85">Run {{ p.run.number }}</text>{% endfor %}
+    </svg>
+    <div class="legend"><span style="--c:#e11d48"><b style="color:#e11d48">━</b> Total</span><span><b style="color:#16a34a">╍</b> Residual (after mitigations)</span></div>
+    <p class="muted small">Re-run the analysis as your plan changes; the latest run's residual updates as you complete mitigations.</p></div>
+  <div class="card"><h2>Compare runs</h2>
+    <form method="get" class="form-row" style="margin-bottom:12px">
+      <div><label for="a">From</label><select id="a" name="a">{% for r in runs %}<option value="{{ r.number }}" {% if compare and compare.a.pk == r.pk %}selected{% endif %}>Run {{ r.number }}</option>{% endfor %}</select></div>
+      <div><label for="b">To</label><select id="b" name="b">{% for r in runs %}<option value="{{ r.number }}" {% if compare and compare.b.pk == r.pk %}selected{% endif %}>Run {{ r.number }}</option>{% endfor %}</select></div></div>
+    <button class="btn btn-sm">Compare</button>
+    {% if compare %}<ul class="small"><li>{{ compare.added|length }} new risk{{ compare.added|length|pluralize }}{% if compare.added %}: {{ compare.added|join:"; " }}{% endif %}</li>
+      <li>{{ compare.resolved|length }} no longer present{% if compare.resolved %}: {{ compare.resolved|join:"; " }}{% endif %}</li>
+      <li>Total score {{ compare.d_total|stringformat:"+d" }} · Residual {{ compare.d_resid|stringformat:"+d" }}</li></ul>{% endif %}</div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Run history</h2>
+  <table><thead><tr><th>Run</th><th>Date</th><th>Risks</th><th>Total</th><th>Residual</th><th>Mode</th></tr></thead><tbody>
+  {% for r in runs %}<tr><td><a href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}">#{{ r.number }}</a></td><td>{{ r.started_at|date:"M j, g:i a" }}</td><td>{{ r.risk_count }}</td><td>{{ r.total_score }}</td><td>{{ r.residual_score }}</td><td>{{ r.get_mode_display }}</td></tr>{% endfor %}</tbody></table>
+  <div class="actions" style="margin-top:12px">{% include "partials/run_form.html" with label="Re-run analysis" %}</div></div>
+{% endif %}
+{% endblock %}

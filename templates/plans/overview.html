@@ -1,0 +1,29 @@
+{% extends "plan_base.html" %}
+{% block plan_content %}
+{% if not run %}
+<div class="card empty"><h2>This plan has not been analysed yet</h2><p>Finish the intake, then run the agents.</p>
+  <a class="btn btn-primary" href="{% url 'plan_intake' plan.pk %}?step=1">Go to intake</a></div>
+{% else %}
+<div class="grid grid-4" style="margin-bottom:18px">
+  <div class="card stat"><div class="num">{{ count }}</div><div class="lbl">Risks found</div></div>
+  <div class="card stat"><div class="num">{{ high }}</div><div class="lbl">High severity</div></div>
+  <div class="card stat"><div class="num">{{ total }} → {{ residual }}</div><div class="lbl">Total → residual risk</div></div>
+  <div class="card stat"><div class="num">{{ health }}</div><div class="lbl">Plan health (0–100)</div></div>
+</div>
+<div class="grid grid-2">
+  <div class="card"><h2>Top risks</h2>
+    <table><tbody>{% for r in top_risks %}<tr><td><b>{{ r.code }}</b></td><td>{{ r.title }}<div class="muted small">{{ r.category }}</div></td><td class="score">{{ r.score }} <span class="chip {{ r.severity }}">{{ r.severity }}</span></td></tr>{% endfor %}</tbody></table>
+    <p class="small"><a href="{% url 'risk_list' plan.pk %}">See the full register →</a></p></div>
+  <div class="card"><h2>Plan details</h2>
+    <p class="small"><b>Goal.</b> {{ plan.goal }}</p>
+    <p class="small"><b>Target date.</b> {{ plan.launch_date }} · <b>Budget.</b> {% if plan.budget is not None %}${{ plan.budget }}{% else %}n/a{% endif %} · <b>Team.</b> {{ plan.team_size }}</p>
+    <div class="actions">{% include "partials/run_form.html" with label="Re-run analysis" btn_class="btn" %}<a class="btn" href="{% url 'plan_intake' plan.pk %}?step=1">Edit plan</a></div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+    <div class="actions">
+      <form method="post" action="{% url 'plan_archive' plan.pk %}">{% csrf_token %}<button class="btn btn-sm">{% if plan.status == 'archived' %}Restore{% else %}Archive{% endif %}</button></form>
+      <form method="post" action="{% url 'plan_delete' plan.pk %}" onsubmit="return confirm('Delete this plan and all its runs?')">{% csrf_token %}<button class="btn btn-sm btn-danger">Delete</button></form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

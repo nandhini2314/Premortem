@@ -1,0 +1,25 @@
+{% extends "plan_base.html" %}
+{% block plan_content %}
+{% if not run %}<div class="card empty"><p>No runs yet.</p></div>{% else %}
+<div class="page-head">
+  <form method="get" class="actions"><label for="runsel" style="margin:0">Run</label>
+    <select id="runsel" name="run" class="mini" onchange="this.form.submit()">{% for r in runs %}<option value="{{ r.number }}" {% if r.pk == run.pk %}selected{% endif %}>Run #{{ r.number }} ({{ r.started_at|date:"M j, g:i a" }})</option>{% endfor %}</select></form>
+  <div class="actions"><a class="btn" href="{% url 'transcript_download' plan.pk run.number %}">Download JSON</a>{% include "partials/run_form.html" with label="Re-run" %}</div>
+</div>
+<div class="card" style="margin-bottom:16px">
+  <div class="actions" style="margin-bottom:10px"><span class="chip {% if run.status == 'complete' %}ok{% else %}warn{% endif %}">{{ run.get_status_display }}</span>
+    <span class="chip brand">{{ run.get_mode_display }}</span><span class="muted small">model: {{ run.model_name }} · {{ run.risk_count }} risks · total {{ run.total_score }}</span></div>
+  {% if run.error %}<div class="msg error">{{ run.error }}</div>{% endif %}
+  <div class="agent-filter"><a href="?run={{ run.number }}" class="{% if not agent_filter %}on{% endif %}">All</a>
+    {% for a in agents_present %}<a href="?run={{ run.number }}&agent={{ a.key }}" class="{% if agent_filter == a.key %}on{% endif %}">{{ a.label }} ({{ a.count }})</a>{% endfor %}</div>
+</div>
+{% for m in messages_list %}
+<div class="msgcard {{ m.kind }}">
+  <div class="actions" style="justify-content:space-between"><div><b>{{ m.get_agent_display }}</b> <span class="chip {% if m.kind == 'critique' %}warn{% endif %}">{{ m.get_kind_display }}</span>
+    <span class="chip {% if m.source == 'llm' %}brand{% endif %}">{{ m.source }}</span></div><span class="muted small">{{ m.latency_ms }} ms</span></div>
+  <p style="margin:8px 0">{{ m.summary }}</p>
+  <details><summary>Show JSON</summary><pre class="json">{{ m.pretty }}</pre></details>
+</div>
+{% empty %}<div class="card empty">No messages for this filter.</div>{% endfor %}
+{% endif %}
+{% endblock %}

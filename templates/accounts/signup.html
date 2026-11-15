@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="hero"><h1>Start your first <span>pre-mortem</span>.</h1><p>Your plans stay private to your account.</p></div>
+  <div class="card">
+    <h2>Create an account</h2>
+    <form method="post">{% csrf_token %}
+      {% for field in form %}{% include "partials/field.html" with field=field %}{% endfor %}
+      <button class="btn btn-primary btn-block" type="submit">Create account</button>
+    </form>
+    {% if google_enabled %}{% include "accounts/_google_button.html" with google_label="Sign up with Google" %}{% endif %}
+    <p class="small muted" style="margin-top:16px">Already registered? <a href="{% url 'login' %}">Log in</a></p>
+  </div>
+</div>
+{% endblock %}

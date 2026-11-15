@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}Not found{% endblock %}
+{% block content %}<div class="card empty"><h1>Page not found</h1><p>That page does not exist, or it belongs to another account.</p><a class="btn btn-primary" href="{% url 'dashboard' %}">Back to My Plans</a></div>{% endblock %}

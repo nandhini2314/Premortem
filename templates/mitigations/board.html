@@ -1,0 +1,43 @@
+{% extends "plan_base.html" %}
+{% block plan_content %}
+{% if not has_risks %}<div class="card empty"><p>Run the agents to get suggested mitigations.</p></div>{% else %}
+<div class="card" style="margin-bottom:16px"><div class="grid grid-2" style="gap:30px">
+  <div><h2>Residual risk</h2>
+    <div class="bar-row"><span>Before</span><div class="bar risk"><span style="width:{{ pct_total }}%"></span></div><b>{{ total }}</b></div>
+    <div class="bar-row"><span>After</span><div class="bar resid"><span style="width:{{ pct_residual }}%"></span></div><b>{{ residual }}</b></div>
+    <p class="muted small" style="margin:6px 0 0">Each finished action removes 25% of its risk's score, each in-progress action 10% (max 75% per risk).</p></div>
+  <div><h2>Progress: {{ done }} of {{ n_items }} done</h2><div class="bar"><span style="width:{{ pct_done }}%"></span></div></div></div></div>
+
+<div class="board">
+{% for col in columns %}
+  <div class="col"><h3>{{ col.label }} <span class="chip">{{ col.items|length }}</span></h3>
+  {% for m in col.items %}
+    <div class="task {% if m.is_overdue %}overdue{% endif %}">
+      <div style="font-weight:600">{{ m.title }}</div>
+      <div class="meta"><a class="chip brand" href="{% url 'risk_list' plan.pk %}?focus={{ m.risk.code }}#{{ m.risk.code }}">{{ m.risk.code }}</a>
+        {% if m.revised %}<span class="chip" title="Revised after the Skeptic's critique">revised</span>{% endif %}{% if m.source == 'user' %}<span class="chip">yours</span>{% endif %}
+        <span>{{ m.owner|default:"Unassigned" }}</span><span {% if m.is_overdue %}style="color:var(--high);font-weight:700"{% endif %}>{% if m.due_date %}Due {{ m.due_date|date:"M j" }}{% if m.is_overdue %} · overdue{% endif %}{% else %}No date{% endif %}</span></div>
+      {% if m.critique %}<div class="critique"><b>Skeptic:</b> {{ m.critique }}</div>{% endif %}
+      <div class="actions" style="margin-top:10px">
+        <form method="post" action="{% url 'mitigation_status' plan.pk m.pk %}" class="actions">{% csrf_token %}
+          <select name="status" class="mini" aria-label="Status" onchange="this.form.submit()">{% for v, l in status_choices %}<option value="{{ v }}" {% if m.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><noscript><button class="btn btn-sm">Save</button></noscript></form>
+        <details><summary>Edit</summary><form method="post" action="{% url 'mitigation_details' plan.pk m.pk %}" style="margin-top:6px">{% csrf_token %}
+          <input type="text" name="owner" value="{{ m.owner }}" placeholder="Owner" aria-label="Owner" style="margin-bottom:6px"><input type="date" name="due_date" value="{{ m.due_date|date:'Y-m-d' }}" aria-label="Due date" style="margin-bottom:6px"><button class="btn btn-sm btn-primary">Save</button></form></details>
+        <form method="post" action="{% url 'mitigation_delete' plan.pk m.pk %}" onsubmit="return confirm('Remove this task?')">{% csrf_token %}<button class="btn-link small" title="Remove">✕</button></form>
+      </div></div>
+  {% empty %}<p class="muted small" style="padding:0 4px">Nothing here.</p>{% endfor %}</div>
+{% endfor %}
+</div>
+
+<div class="grid grid-2" style="margin-top:18px">
+  <div class="card"><h2>Early-warning signals</h2>
+    {% for s in signals %}<div class="signal"><div><span class="chip {% if s.triggered %}warn{% else %}ok{% endif %}">{% if s.triggered %}TRIGGERED{% else %}Not triggered{% endif %}</span> {{ s.description }} <span class="muted small">({{ s.risk.code }})</span></div>
+      <form method="post" action="{% url 'signal_toggle' plan.pk s.pk %}">{% csrf_token %}<button class="btn btn-sm">{% if s.triggered %}Clear{% else %}Mark triggered{% endif %}</button></form></div>
+    {% empty %}<p class="muted small">No signals yet.</p>{% endfor %}</div>
+  <div class="card"><h2>+ Add task</h2>
+    <form method="post" action="{% url 'mitigation_add' plan.pk %}">{% csrf_token %}
+      {% for field in form %}{% include "partials/field.html" with field=field %}{% endfor %}
+      <button class="btn btn-primary">Add task</button></form></div>
+</div>
+{% endif %}
+{% endblock %}

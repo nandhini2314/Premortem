@@ -1,0 +1,17 @@
+{% extends "plan_base.html" %}
+{% load story_tags %}
+{% block plan_content %}
+{% if not run %}
+<div class="card empty"><h2>No failure story yet</h2><p>Run the agents to generate one.</p><a class="btn btn-primary" href="{% url 'plan_intake' plan.pk %}?step=4">Go to the intake review</a></div>
+{% else %}
+<div class="story-banner"><h2>It is six months later. {{ plan.name }} has failed.</h2><p>Written by the Skeptic agent · {{ run.get_mode_display }} · run #{{ run.number }}</p></div>
+<div class="grid grid-2">
+  <div class="card"><div class="story-text">{{ run.failure_story|linkify_story:plan.pk }}</div>
+    <p class="muted small" style="margin-top:14px">Click a highlighted tag to jump to that risk in the register.</p></div>
+  <div class="card"><h2>Failure causes found ({{ causes|length }})</h2>
+    <ul class="cause-list">{% for r in causes %}<li><a class="cause-tag" href="{% url 'risk_list' plan.pk %}?focus={{ r.code }}#{{ r.code }}">{{ r.code }}</a><span>{{ r.title }}</span></li>{% empty %}<li class="muted">None recorded.</li>{% endfor %}</ul>
+    <div class="actions" style="margin-top:16px">{% include "partials/run_form.html" with label="Regenerate" btn_class="btn" tone_toggle=True %}<a class="btn btn-primary" href="{% url 'risk_list' plan.pk %}">Continue to risks</a></div>
+    <p class="muted small">Regenerating re-runs the whole pipeline as a new run, so your edits to earlier runs are kept in the transcript.</p></div>
+</div>
+{% endif %}
+{% endblock %}
