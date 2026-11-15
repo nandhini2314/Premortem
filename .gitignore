@@ -1,0 +1,39 @@
+# Secrets and local configuration (keep .env.example tracked)
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.bak
+.venv/
+venv/
+env/
+
+# Django: rebuilt on every deploy with `collectstatic`
+staticfiles/
+premortem/ui-ux/staticfiles/
+media/
+*.log
+db.sqlite3
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Test output
+.coverage
+htmlcov/
+.pytest_cache/
+
+# AI model weights and caches: never commit
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.gguf
+*.onnx
+*.npy
+.cache/
+hf_cache/

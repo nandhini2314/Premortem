@@ -1,0 +1,4 @@
+# Optional: on-device model (AI_LOCAL_ENABLED=True). Large download; not needed for the hosted or offline modes.
+-r requirements.txt
+torch>=2.4
+transformers>=4.56
