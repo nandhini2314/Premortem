@@ -109,7 +109,7 @@ the button is hidden and nothing else changes.
 ## Running it
 
 ```bash
-git clone <this repo> && cd premortem
+git clone https://github.com/nandhini2314/Premortem.git && cd Premortem
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                                   # only SECRET_KEY matters locally; everything else is optional
