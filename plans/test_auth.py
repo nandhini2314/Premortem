@@ -72,6 +72,7 @@ class AuthTests(TestCase):
 
 
 class GoogleButtonTests(TestCase):
+    @override_settings(GOOGLE_ENABLED=False)
     def test_hidden_without_keys(self):
         self.assertNotContains(self.client.get(reverse("login")), "Continue with Google")
 
