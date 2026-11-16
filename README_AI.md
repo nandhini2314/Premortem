@@ -5,8 +5,8 @@
 | **Multi-agent pre-mortem** (main feature) | plan page, **Run the agents** at the end of the intake, `POST /plans/<id>/run/` | any OpenAI-compatible hosted model, or an open Hugging Face model (default `SmolLM2-1.7B-Instruct`) | hosted API, or inside the Django server; **offline rules** when neither is configured |
 
 Status: first draft. The pipeline, validation, fallbacks and limits are implemented and covered by 61 automated tests. The hosted path
-has been exercised end to end with the real `openai` client against a stand-in HTTP server, **not yet against a real model**, and the
-on-device path has not been run at all. Model quality has therefore not been measured; the evaluation section says what exists so far.
+has been exercised with the real `openai` client against a stand-in HTTP server and with Google Gemini (a live run completed with every step produced by the model, run label `llm`). The
+on-device path has not been run at all. Model quality has not yet been measured; the evaluation section says what exists so far.
 
 ---
 

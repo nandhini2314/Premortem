@@ -28,14 +28,14 @@ and the end-to-end workflow: *Intake form -> view -> agent pipeline -> database 
 **Output:** failure story, scored risks with reasoning and links, mitigations, early-warning signals, critique + revision.
 **Django integration:** `agents/services/pipeline.py` called from `run_agents` view; results stored as `Risk`,
 `Mitigation`, `EarlySignal`, `AgentMessage` rows. **Prototype evidence:** working end-to-end in offline mode; LLM path
-implemented, unit-tested with stand-in models, and exercised with the real `openai` client against a stand-in HTTP server; live-model testing is the next step. An offline baseline evaluation of 5 fixed plans is in `docs/ai_eval/`. See `README_AI.md`.
+implemented, unit-tested with stand-in models, and exercised with the real `openai` client against a stand-in HTTP server; a live run with Gemini has completed with every step produced by the model (run label: llm); rated testing and prompt tuning are the next steps. An offline baseline evaluation of 5 fixed plans is in `docs/ai_eval/`. See `README_AI.md`.
 
 ## 4. Roadmap to December 8
 | Task | Current Status | Responsible Member | Expected Completion |
 |---|---|---|---|
 | Django Core Features | Intake, dashboard, story, register, heatmap, board, transcript, health done. Team mode and report export remaining | Nandhini (plans, risks) / Shithil (agents, mitigations) | Nov 30 |
 | Database and APIs | Models, migrations, 2 JSON endpoints done. Add run-comparison endpoint and CSV export | Nandhini | Nov 27 |
-| AI Integration | Pipeline + validation + fallback done; live LLM path untested. Tune prompts, background execution, rate limiting | Shithil | Nov 30 |
+| AI Integration | Pipeline + validation + fallback done; Gemini runs live (label: llm). Tune prompts, measure quality, background execution | Shithil | Nov 30 |
 | Evaluation and Testing | Unit/integration tests done. Need 5+ realistic evaluation runs, failure analysis, one measured improvement | Both | Dec 4 |
 | Deployment | Not started (target: Render/PythonAnywhere, env vars, Postgres or SQLite) | Shithil | Dec 3 |
 | Documentation | README and README_AI drafted. Need cost comparison, scalability, security notes, demo video | Both | Dec 6 |
