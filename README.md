@@ -5,25 +5,36 @@ Domain Specialist, Quantifier, Mitigation Planner, Orchestrator) helps individua
 businesses work out *why a plan might fail before it starts*. It writes a future-dated failure story, ranks the risks
 by likelihood x impact, and turns the biggest risks into owned, dated mitigation tasks with early-warning signals.
 
-Team 9: Nandhini Ramesh, Shithil Shetty. INFO 490 Project 2. This repository is the **first draft (P2-A3)**; see
-[docs/P2-A3_First_Draft.md](docs/P2-A3_First_Draft.md) for scope, AI plan and roadmap.
+Team 9: Nandhini Ramesh, Shithil Shetty. INFO 490 Project 2. This is the **complete build**: every screen in the wireframes is implemented.
+See [docs/WHATS_NEW.md](docs/WHATS_NEW.md) for what was added since the first draft ([P2-A3](docs/P2-A3_First_Draft.md)).
 
 ## Features
 
-- Accounts: sign-up, login, logout, optional **Continue with Google**, one-click **demo plan** (no sign-up)
-- Template picker (event, small business, software project, custom) and a 4-step **intake wizard** with validation
-- **Multi-agent pipeline**: Skeptic, Specialist, merge and de-duplicate, Quantifier, Planner, Skeptic critique, revision
+**Core pre-mortem workflow**
+- Accounts: sign-up (name and e-mail optional), login with *Remember me*, password reset by e-mail, optional **Continue with Google**,
+  one-click **demo plan** (no sign-up), account settings (profile, password, delete account)
+- Template picker (event, small business, software project, custom) with a live preview of the Interviewer's questions, and a 4-step
+  **intake wizard** with validation and **autosave**
+- **Multi-agent pipeline**: Skeptic, Specialist, merge and de-duplicate, Quantifier, Planner, Skeptic critique, revision. Runs execute in the
+  **background** with a live, step-by-step progress page
 - **Failure Story** whose `[R#]` cause tags link to the register
-- **Risk register**: search, category / severity filters, sorting, pagination, editable L and I scores, add / remove risks,
-  **CSV export** and a JSON API
-- **5x5 heatmap** (before / after mitigations), click a cell to inspect it
-- **Mitigation board** (to do, in progress, done), early-warning signals, residual-risk bars
-- **Agent transcript** per run and per agent, raw JSON, JSON download; **plan health** across re-runs
-- Django admin for every model
-- AI is optional: hosted model, on-device model, or built-in offline rules. Every run says which one produced it.
+- **Risk register**: live search and filters (no page reload), sortable columns, **click-to-edit L and I** with instant re-scoring,
+  status menu, "Why this score?" reasoning, add / remove risks, **CSV export** and a JSON API
+- **5x5 heatmap** (before / after mitigations), click a cell to inspect it and jump to the filtered register
+- **Mitigation board** with **drag-and-drop**, residual-risk bars that update live, early-warning signals
+- **Agent transcript** per run and per agent, raw JSON, JSON download; **plan health** chart across re-runs with **compare two runs**
 
-Not built yet (planned for P2-A4): team mode (private risks, then reveal), PDF report export, background execution of
-agent runs, deployment, the full evaluation write-up.
+**Added in the final build**
+- **Team mode**: invite collaborators, everyone adds private risks, locked reveal (owner override), duplicate merging you can confirm or
+  split, then *Send to Quantifier*
+- **Printable report** (Save as PDF from the browser) and **Markdown** download
+- **Notifications bell** for triggered early-warning signals and overdue actions; dashboard alert banner
+- **Professional design system**: app shell with sidebar, light and dark themes, health gauges, toasts, confirm dialogs,
+  keyboard shortcuts (`g d`, `n`, `/`, `?`), responsive down to phones, accessible (text + shape + colour for severity, skip link, focus rings)
+- Landing page, **Help & guide** (method, scoring, FAQ), branded 404/500 pages
+- Deployment files (gunicorn, WhiteNoise, Dockerfile, Render blueprint)
+
+Django admin for every model. AI is optional: hosted model, on-device model, or built-in offline rules. Every run says which one produced it.
 
 ## Screenshots
 
@@ -42,8 +53,11 @@ premortem/                  Django project package
   secrets_environment.py    loads .env through django-environ
   context.py                template values: site name, Google on/off
   urls.py  wsgi.py  asgi.py
-  ui-ux/static/css/style.css   site-wide styles (one file)
-plans/                      Plan, IntakeAnswer: dashboard, new plan, intake wizard, accounts, demo seed
+  ui-ux/static/css/style.css   design system: tokens, light/dark themes, components, print styles
+  ui-ux/static/js/app.js       progressive enhancement: live filters, inline edit, drag-and-drop, progress, autosave
+plans/                      Plan, IntakeAnswer: dashboard, new plan, intake wizard (+autosave), accounts, settings, help, demo seed
+  notifications.py          context processor for the alerts bell and recent plans
+  templatetags/ui_tags.py   inline SVG icons, health ring, plan tab bar
   access.py                 owner-only plan lookup, 401-JSON decorator for APIs
   accounts.py  factories.py  seed.py  forms.py  views.py  admin.py
   management/commands/seed_demo.py
@@ -56,8 +70,11 @@ agents/                     AgentRun, AgentMessage: running agents, story, trans
     guardrails.py           input cleaning, injection check, rate limit, output validators
     prompts.py              one system prompt per agent (JSON-only)
     library.py              offline rule-based agents and question bank
+  runner.py                 starts runs in a background thread; reports stage-by-stage progress
   eval_cases.py             5 fixed evaluation plans
   management/commands/      check_ai, evaluate_runs
+teams/                      TeamSession, TeamMember, PrivateRisk, TeamRiskGroup: team mode (private risks, reveal, merge)
+reports/                    printable report and Markdown export
 risks/                      Risk: register, scoring rules, heatmap, JSON API, CSV export
 mitigations/                Mitigation, EarlySignal: board, signals, residual risk
 templates/                  base.html, plan_base.html (tab bar), one folder per app, accounts/, 404/500
@@ -83,6 +100,10 @@ README_AI.md                AI workflow, models, guardrails, evaluation
 | `/plans/<id>/mitigations/` | `plan_mitigations` | board, signals, add task |
 | `/plans/<id>/transcript/` | `plan_transcript` | agent messages, `?run=` `?agent=`, JSON download |
 | `/plans/<id>/health/` | `plan_health` | chart over runs, compare two runs |
+| `/plans/<id>/runs/<n>/progress/` | `run_progress` | live progress of a background run (polls `status.json`) |
+| `/plans/<id>/team/` | `team_home` | team mode: private risks, reveal, merged duplicates |
+| `/plans/<id>/report/` | `plan_report` | printable report; `report.md` for Markdown |
+| `/help/`, `/account/` | `help`, `account` | guide and FAQ; profile, password, delete account |
 
 ## JSON API and exports
 
@@ -94,6 +115,8 @@ Signed-in only; a script without a session gets `401` JSON, not a login page. Ot
 | `/plans/<id>/risks/api/heatmap.json?view=before\|after` | risk codes per heatmap cell, e.g. `{"L5I4": ["R2"]}` |
 | `/plans/<id>/risks/export.csv` | the register as a CSV download (formula-safe cells) |
 | `/plans/<id>/transcript/<run>/download/` | one run's agent messages as JSON |
+| `/plans/<id>/runs/<n>/status.json` | progress of a run: status, stages, percent |
+| `/plans/<id>/report/report.md` | the whole report as Markdown |
 
 ## Authentication
 
@@ -156,20 +179,22 @@ rm db.sqlite3 && python manage.py migrate && python manage.py seed_demo
 ### Running the automated tests
 
 ```bash
-python manage.py test        # 61 tests; they never call a real model, even if .env has an API key
+python manage.py test        # 109 tests; they never call a real model, even if .env has an API key
 ```
 
 ## Deployment
 
-Target: PythonAnywhere (or Render / Railway). Deployment itself is a P2-A4 task; the settings are ready for it.
+Full guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (Render, Docker, PythonAnywhere). In short, with `DJANGO_SETTINGS_MODULE=premortem.settings.production`:
 
-1. Clone, create a virtualenv, `pip install -r requirements.txt`.
-2. Create `.env`: a long random `SECRET_KEY`, `ALLOWED_HOSTS=<host>`, `CSRF_TRUSTED_ORIGINS=https://<host>`, `HTTPS_ONLY=True`,
-   plus `AI_API_*` if you want the hosted model (and the Google pair if you use Google sign-in).
-3. `export DJANGO_SETTINGS_MODULE=premortem.settings.production`, then `python manage.py migrate` and
-   `python manage.py collectstatic --noinput`.
-4. Web tab: map `/static/` to `<repo>/premortem/ui-ux/staticfiles`; WSGI file uses `premortem.settings.production` (the default in `wsgi.py`).
-5. Reload and use the site over `https://`. Production settings refuse to start without `SECRET_KEY`.
+```bash
+pip install -r requirements.txt
+python manage.py collectstatic --noinput && python manage.py migrate --noinput
+gunicorn premortem.wsgi --workers 2 --threads 4 --timeout 120
+```
+
+Needs `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` and `HTTPS_ONLY=True` in the environment. Static files are served by WhiteNoise. Production
+settings refuse to start without `SECRET_KEY`. Agent runs use a background thread, so run gunicorn with `--threads` (as above), not several
+single-threaded sync workers behind a short timeout.
 
 Note: the hourly AI limit uses Django's default per-process cache; with several worker processes the effective limit is per worker.
 Switch `CACHES` to a database or Redis cache before relying on it.
@@ -188,3 +213,5 @@ Secrets live in `.env` (git-ignored) and are read through `premortem/secrets_env
 | `AI_API_KEY`, `AI_API_MODEL`, `AI_API_BASE_URL`, `AI_API_TIMEOUT_SECONDS` | empty / 30 | hosted model (empty key = off) |
 | `AI_LOCAL_ENABLED`, `AI_LOCAL_MODEL`, `AI_LOCAL_TIMEOUT_SECONDS` | False / SmolLM2-1.7B-Instruct / 120 | on-device model |
 | `AI_RUNS_PER_HOUR`, `AI_MAX_NEW_TOKENS` | 6 / 1200 | per-member run limit, output cap |
+| `AGENT_RUNS_IN_BACKGROUND`, `STALE_RUN_MINUTES` | True / 10 | background runs with live progress; a run stuck longer is marked failed |
+| `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` | console backend | password reset and team reminder e-mails |

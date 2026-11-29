@@ -15,6 +15,13 @@ erDiagram
     RISK ||--o{ MITIGATION : "reduced by"
     RISK ||--o{ EARLY_SIGNAL : "watched by"
     RISK |o--o| RISK : triggers
+    PLAN ||--o| TEAM_SESSION : "team round"
+    PLAN ||--o{ TEAM_MEMBER : "collaborators"
+    USER ||--o{ TEAM_MEMBER : "joins"
+    PLAN ||--o{ PRIVATE_RISK : "worries (hidden until reveal)"
+    USER ||--o{ PRIVATE_RISK : writes
+    PLAN ||--o{ TEAM_RISK_GROUP : "merged at reveal"
+    TEAM_RISK_GROUP ||--o{ PRIVATE_RISK : clusters
 ```
 
 ## 1. The decision that shaped everything: risks belong to a *run*
@@ -65,3 +72,25 @@ is `100 * (1 - residual / (risks * 25))`. These are modelling assumptions, not m
 - **Background jobs**: runs are synchronous, so there is no `status = queued` flow and no progress model yet.
 - **Per-member AI usage and cost accounting**: only an hourly request limit exists.
 - **Free-text prompt versions**: prompts live in code (`agents/ai/prompts.py`); we do not store which prompt version produced a run.
+
+## 7. Team mode (final build)
+
+Team mode is its own app (`teams`) so the core plan models stay untouched.
+
+- `TeamSession` (one per plan) holds the phase, `collect` or `revealed`. `TeamMember` (plan, user) records who has submitted; the plan
+  owner always gets a row so "everyone has submitted" has one definition.
+- `PrivateRisk` rows are never selected by any template before the reveal, and the team page only ever loads `author=request.user`
+  rows until the session is revealed (this is covered by a test).
+- At reveal time near-duplicates are clustered with the same `_similar` function the Orchestrator uses and stored as `TeamRiskGroup`.
+  The owner can mark a group *not merged* (each entry stands alone) or *leave it out*; the pipeline reads exactly those decisions
+  (`pipeline.team_concerns`), so the owner's choice is never silently overridden by the automatic de-duplication.
+- Access: `get_team_plan` allows the owner or a collaborator, and only for team views. A collaborator gets 404 on every other plan page.
+- Sending to the Quantifier starts a normal new run. The team's concerns enter as extra candidates (`source_agent="team"`), are scored like
+  every other risk, and a concern an agent had already found is folded into that agent risk ("Also raised by the team") rather than duplicated.
+
+## 8. Background runs
+
+`agents.runner.launch` creates the `AgentRun` row first (status `running`), then executes the pipeline in a daemon thread. The progress page
+polls `status.json`, which derives each stage from the messages the pipeline has already logged, so no extra progress table is needed.
+Only one run per plan can be in progress; a run older than `STALE_RUN_MINUTES` is reported as failed instead of spinning forever. Tests run
+the pipeline inline (`AGENT_RUNS_IN_BACKGROUND=False` when the command is `test`) because a thread cannot see an uncommitted test transaction.
