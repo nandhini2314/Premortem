@@ -37,6 +37,12 @@ services:
         value: gemini-3.1-flash-lite
       - key: AI_API_BASE_URL
         value: https://generativelanguage.googleapis.com/v1beta/openai/
+      # Google sign-in button. It only appears when BOTH are set. Register this redirect URI in Google Cloud:
+      #   https://<your-app>.onrender.com/accounts/google/login/callback/
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       # Admin login for /admin/ (created during the build). Skip them if you do not need the admin site.
       - key: DJANGO_SUPERUSER_USERNAME
         sync: false
