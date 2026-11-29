@@ -1,0 +1,13 @@
+{% load static ui_tags %}
+<aside class="auth-art" aria-hidden="false">
+  <a class="brand" href="{% url 'home' %}" style="padding:0" aria-label="PreMortem home"><img class="brand-logo brand-logo-lg" src="{% static 'img/logo-on-dark.png' %}?v={{ ASSET_V }}" alt="PreMortem" width="203" height="52"></a>
+  <div>
+    <h1>{% block art_title %}Imagine it failed.<br><em>Then prevent it.</em>{% endblock %}</h1>
+    <p class="lead">Six cooperating AI agents write the failure story of your plan, rank the risks, and turn the biggest ones into owned, dated actions.</p>
+  </div>
+  <div class="quote-card">
+    <b>“It is six months later. The launch has failed.”</b><br>
+    The city permit arrived three weeks late <span class="tag">R1</span> and costs ran 40% over budget <span class="tag">R2</span>…
+    <div class="small" style="margin-top:10px;color:#b9bde6">Written by the Skeptic agent · scored by the Quantifier</div>
+  </div>
+</aside>

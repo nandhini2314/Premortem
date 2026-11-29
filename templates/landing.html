@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}Imagine it failed. Then prevent it.{% endblock %}
+{% block public_content %}
+<section class="hero">
+  <span class="eyebrow">{% icon "sparkle" 14 %} Multi-agent pre-mortems for plans of any size</span>
+  <h1>Find out why your plan will fail <em>before it starts.</em></h1>
+  <p class="lead">PreMortem imagines your plan has already failed, writes the story, ranks every risk by likelihood × impact, and turns the worst ones into owned, dated actions.</p>
+  <div class="row" style="justify-content:center">
+    <a class="btn btn-primary btn-lg" href="{% url 'demo' %}">{% icon "zap" 18 %} Try the demo plan</a>
+    <a class="btn btn-lg" href="{% url 'signup' %}">Create a free account</a>
+  </div>
+  <p class="small muted" style="margin-top:14px">No sign-up needed for the demo.</p>
+</section>
+
+<div class="preview" aria-label="Product preview">
+  <div class="grid cols-3" style="gap:14px">
+    <div class="card" style="box-shadow:none">
+      <div class="xs muted" style="font-weight:700;letter-spacing:.08em">FAILURE STORY</div>
+      <p class="small" style="font-family:'Source Serif 4',Georgia,serif;margin:8px 0 0">The city permit arrived three weeks late <span class="cause-tag">R1</span>. Costs ran 40% over budget <span class="cause-tag">R2</span> and the head cook quit before opening <span class="cause-tag">R3</span>.</p>
+    </div>
+    <div class="card" style="box-shadow:none">
+      <div class="xs muted" style="font-weight:700;letter-spacing:.08em;margin-bottom:8px">RISK HEATMAP</div>
+      <div class="mini-hm">
+        {% for c in "gggyyygyyrgyyrrgyrrrgyrrr" %}<i style="background:{% if c == 'g' %}#bfe9d3{% elif c == 'y' %}#fbe0a0{% else %}#f4a7a3{% endif %}"></i>{% endfor %}
+      </div>
+    </div>
+    <div class="card" style="box-shadow:none">
+      <div class="xs muted" style="font-weight:700;letter-spacing:.08em;margin-bottom:8px">RESIDUAL RISK</div>
+      <div class="bar-row"><span>Before</span><div class="bar risk"><span style="width:78%"></span></div><b>68</b></div>
+      <div class="bar-row"><span>After</span><div class="bar resid"><span style="width:46%"></span></div><b>41</b></div>
+      <div class="row small" style="margin-top:10px"><span class="chip HIGH">HIGH</span> R1 permit approved late</div>
+    </div>
+  </div>
+</div>
+
+<section class="section">
+  <div class="grid cols-3 feature-row">
+    <div class="card feature"><div class="tile">{% icon "sparkle" 22 %}</div><h3>Imagine the failure</h3><p>Describe your plan and get a vivid story of how it went wrong.</p></div>
+    <div class="card feature"><div class="tile">{% icon "grid" 22 %}</div><h3>Rank every risk</h3><p>See what matters most on a 5×5 heatmap, scored by likelihood × impact.</p></div>
+    <div class="card feature"><div class="tile">{% icon "tasks" 22 %}</div><h3>Turn it into action</h3><p>Assign owners and dates, and watch residual risk fall as work gets done.</p></div>
+  </div>
+  <p class="center" style="margin-top:18px"><a href="{% url 'help' %}">See how it works {% icon "arrow-right" 14 %}</a></p>
+</section>
+
+
+<section class="section"><div class="cta"><h2>Run your first pre-mortem in two minutes</h2><p>Use the demo plan to see every screen, or start your own.</p>
+  <a class="btn btn-lg" href="{% url 'demo' %}">Open the demo</a></div></section>
+<p class="footer">PreMortem · Team 9 · Decision support, not a guarantee. AI-generated risks are suggestions you can edit or reject.</p>
+{% endblock %}

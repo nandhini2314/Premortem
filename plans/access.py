@@ -29,3 +29,8 @@ def api_login_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return wrapper
+
+
+def wants_json(request) -> bool:
+    """True for requests made by our own JavaScript (fetch sets this header); plain form posts keep redirecting."""
+    return request.headers.get("X-Requested-With") == "fetch"

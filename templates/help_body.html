@@ -1,0 +1,65 @@
+{% load ui_tags %}
+<div class="page-head"><div><h1>{{ topic_title }}</h1><p>How it works</p></div></div>
+
+{% if topic == "what" %}
+<div class="card">
+  <p>A pre-mortem asks you to imagine that your plan has <b>already failed</b> and to explain why. This “prospective hindsight” makes it easier to name risks that optimism hides: researchers found that imagining a failure has already happened helps people name reasons for it far more readily than asking “what could go wrong?”.</p>
+  <p>PreMortem runs the exercise on demand with a team of cooperating AI agents instead of a facilitator.</p>
+  <p class="small muted" style="margin:0">Method: G. Klein, “Performing a Project Premortem”, Harvard Business Review, 2007.</p></div>
+
+{% elif topic == "steps" %}
+<div class="card">
+  <ol class="hsteps">
+    <li><span class="n">1</span><div><h3>Describe the plan</h3><p>Pick a template and answer a few short questions about your goal, date, budget and team. Rough numbers are fine.</p></div></li>
+    <li><span class="n">2</span><div><h3>Agents imagine the failure</h3><p>A Skeptic writes the story, a Specialist adds typical risks, a Quantifier scores them, and a Planner proposes fixes the Skeptic then attacks.</p></div></li>
+    <li><span class="n">3</span><div><h3>Act on the result</h3><p>Edit any score, assign owners and due dates, watch early-warning signals and re-run as the plan changes.</p></div></li>
+  </ol></div>
+
+{% elif topic == "agents" %}
+<div class="card">
+  <p class="muted" style="margin-top:0">Opposing incentives are what make the result balanced: the optimist plans, the Skeptic pushes back, and every step is logged.</p>
+  <div class="grid cols-2">
+    {% for key, name, desc in agents %}<div class="agent-card"><span class="a-av a-{{ key }}">{% with ic=key|agent_icon %}{% icon ic 18 %}{% endwith %}</span><div><b>{{ name }}</b><div class="small muted">{{ desc }}</div></div></div>{% endfor %}
+  </div>
+  <p class="small muted" style="margin:16px 0 0">Agents use a hosted or on-device language model when one is configured, and built-in rules otherwise. Every run says which one produced it.</p></div>
+
+{% elif topic == "features" %}
+<div class="card">
+  <div class="grid cols-2">
+    <div class="feature-mini"><span class="tile">{% icon "grid" 20 %}</span><div><b>Interactive 5×5 heatmap</b><div class="small muted">See where danger concentrates, click a cell to inspect it and flip between before and after mitigations.</div></div></div>
+    <div class="feature-mini"><span class="tile">{% icon "tasks" 20 %}</span><div><b>Mitigation board</b><div class="small muted">Drag actions between To do, In progress and Done. Residual risk updates as you finish work.</div></div></div>
+    <div class="feature-mini"><span class="tile">{% icon "users" 20 %}</span><div><b>Team mode</b><div class="small muted">Everyone adds private risks first, then all are revealed together, so nobody anchors on the first opinion.</div></div></div>
+    <div class="feature-mini"><span class="tile">{% icon "chat" 20 %}</span><div><b>Transparent agent log</b><div class="small muted">Read what every agent said, including the Skeptic’s critique, and download the raw JSON.</div></div></div>
+    <div class="feature-mini"><span class="tile">{% icon "activity" 20 %}</span><div><b>Plan health over time</b><div class="small muted">Re-run weekly and chart whether your plan is getting safer. Compare any two runs.</div></div></div>
+    <div class="feature-mini"><span class="tile">{% icon "file" 20 %}</span><div><b>Printable report</b><div class="small muted">One click to a clean report for a mentor, a club board or your own records. Save it as PDF.</div></div></div>
+  </div></div>
+
+{% elif topic == "scoring" %}
+<div class="card">
+  <p style="margin-top:0"><b>Score = likelihood × impact</b>, each from 1 (very low) to 5 (very high), so every risk scores between 1 and 25.</p>
+  <div class="row" style="margin-bottom:12px"><span class="chip LOW">LOW 1–8</span><span class="chip MED">MED 9–15</span><span class="chip HIGH">HIGH 16–25</span><span class="muted small">Severity is always shown as text and a shape, never colour alone.</span></div>
+  <p><b>Residual risk</b> estimates the score after your actions: each finished mitigation removes 25% of its risk’s score, each in-progress one 10%, capped at 75% so a risk is never shown as fully gone. <b>Plan health</b> is 100 × (1 − residual ÷ the worst possible total). These are modelling assumptions to help you prioritise, not measurements.</p>
+  <p style="margin:0">You know your context better than the AI: click any L or I number in the register to change it, and everything else updates.</p></div>
+
+{% elif topic == "team" %}
+<div class="card">
+  <p style="margin:0">Open the <b>Team</b> tab of a plan, invite teammates who already have an account, and everyone adds risks privately. Nobody sees anyone else’s list until the owner reveals them (it unlocks when everyone has submitted, and the owner can override). Near-duplicates are merged, you confirm or split them, and then <b>Send to Quantifier</b> scores them together with the agents’ own findings.</p></div>
+
+{% elif topic == "faq" %}
+<div class="faq">
+  <details><summary>Do I need an AI key?</summary><div class="ans">No. Without a key the built-in rule-based agents run, which is free and deterministic. With a key (hosted or on-device) the same pipeline uses a language model, and falls back to the rules for any step that fails.</div></details>
+  <details><summary>Is my plan data private?</summary><div class="ans">Plans belong to your account and are visible only to you and teammates you add in Team mode. When a hosted AI model is configured, the text of your plan is sent to that provider to produce the analysis.</div></details>
+  <details><summary>What happens when I re-run the analysis?</summary><div class="ans">A new run is created with fresh risks. Earlier runs stay in the transcript and the Health tab so you can compare them and see whether the plan is getting safer.</div></details>
+  <details><summary>How do I get a PDF?</summary><div class="ans">Open the <b>Report</b> tab and press “Print / Save as PDF”. Choose “Save as PDF” as the destination in your browser’s print dialog. There is also a Markdown download and a CSV export of the risk register.</div></details>
+  <details><summary>Can the AI be wrong?</summary><div class="ans">Yes. Risks and scores are suggestions. Edit, add or remove anything, and treat the output as decision support rather than a guarantee.</div></details>
+</div>
+{% endif %}
+
+{% with i=help_topics|length %}
+<div class="help-pager">
+  {% for slug, title in help_topics %}{% if slug == topic %}
+    {% if not forloop.first %}{% with prev=help_topics|pager_prev:forloop.counter0 %}<a class="btn" href="{% url 'help_topic' prev.0 %}">← {{ prev.1 }}</a>{% endwith %}{% else %}<span></span>{% endif %}
+    {% if not forloop.last %}{% with nxt=help_topics|pager_next:forloop.counter0 %}<a class="btn btn-primary" href="{% url 'help_topic' nxt.0 %}">{{ nxt.1 }} →</a>{% endwith %}{% endif %}
+  {% endif %}{% endfor %}
+</div>
+{% endwith %}

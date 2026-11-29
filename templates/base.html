@@ -1,33 +1,86 @@
-{% load static %}<!doctype html>
+{% load static ui_tags %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf" content="{{ csrf_token }}">
+  <meta name="theme-color" content="#08203a">
   <title>{% block title %}PreMortem{% endblock %} · {{ SITE_NAME }}</title>
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}?v={{ ASSET_V }}">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}?v={{ ASSET_V }}">
+  <script>
+    (function () {
+      var t = null; try { t = localStorage.getItem("pm-theme"); } catch (e) {}
+      if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t; document.documentElement.classList.add("js");
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v={{ ASSET_V }}">
 </head>
-<body>
-<header class="topbar">
-  <div class="container">
-    <a class="logo" href="{% url 'home' %}"><span class="logo-mark">P</span> PreMortem</a>
-    {% if user.is_authenticated %}
-    <nav class="nav" aria-label="Main">
-      <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}class="on"{% endif %}>My Plans</a>
-      <a href="{% url 'plan_create' %}" {% if request.resolver_match.url_name == 'plan_create' %}class="on"{% endif %}>New plan</a>
+<body data-go-dashboard="{% url 'dashboard' %}" data-go-new="{% url 'plan_create' %}" data-go-help="{% url 'help' %}" data-help-url="{% url 'help' %}">
+<a class="skip-link" href="#content">Skip to content</a>
+{% block body %}
+{% if user.is_authenticated %}
+<div class="app">
+  <aside class="sidebar" aria-label="Sidebar">
+    <a class="brand" href="{% url 'dashboard' %}" aria-label="PreMortem home"><img class="brand-logo" src="{% static 'img/logo-on-dark.png' %}?v={{ ASSET_V }}" alt="PreMortem" width="172" height="44"></a>
+    <nav class="side-nav" aria-label="Main">
+      {% with n=request.resolver_match.url_name %}
+      <a href="{% url 'dashboard' %}" class="{% if n == 'dashboard' %}on{% endif %}">{% icon "dashboard" %} Dashboard</a>
+      <a href="{% url 'plan_create' %}" class="{% if n == 'plan_create' %}on{% endif %}">{% icon "plus" %} New plan</a>
+      <a href="{% url 'help' %}" class="{% if help_active %}on{% endif %}">{% icon "help" %} How it works</a>
+      {% endwith %}
+      {% if help_active %}<div class="side-sub" aria-label="How it works topics">{% for slug, title in help_topics %}<a href="{% url 'help_topic' slug %}" class="{% if help_active == slug %}on{% endif %}"{% if help_active == slug %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}</div>{% endif %}
+      {% if recent_plans %}
+      <div class="side-label">Recent plans</div>
+      {% for p in recent_plans %}<a href="{{ p.get_absolute_url }}" class="{% if plan and plan.pk == p.pk %}on{% endif %}"><span class="dot {{ p.status }}"></span><span class="pname">{{ p.name }}</span></a>{% endfor %}
+      {% endif %}
     </nav>
-    <div class="user-box">
-      <span class="muted small">{{ user.first_name|default:user.username }}</span>
-      <span class="avatar">{{ user.username|slice:":2"|upper }}</span>
-      <form method="post" action="{% url 'logout' %}" class="inline-form">{% csrf_token %}<button class="btn-link small" type="submit">Log out</button></form>
+    <div class="side-foot">
+      <a class="side-card" href="{% url 'account' %}"><span class="avatar">{{ user|initials }}</span><span><b>{{ user.get_full_name|default:user.username }}</b><span>Account &amp; settings</span></span></a>
     </div>
-    {% else %}<nav class="nav"></nav>{% endif %}
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open menu">{% icon "menu" %}</button>
+      <div class="crumbs">{% block crumbs %}{% endblock %}</div>
+      <div class="grow"></div>
+      <a class="btn btn-sm btn-primary no-print" href="{% url 'plan_create' %}">{% icon "plus" 15 %} New plan</a>
+      <div class="menu">
+        <button class="icon-btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="Alerts{% if alert_count %}: {{ alert_count }}{% endif %}">{% icon "bell" %}{% if alert_count %}<span class="count">{{ alert_count }}</span>{% endif %}</button>
+        <div class="menu-panel">
+          <h4>Needs attention</h4>
+          {% for a in alert_items %}
+          <a class="menu-item" href="{% if a.kind == 'signal' %}{% url 'plan_mitigations' a.plan.pk %}{% else %}{% url 'plan_mitigations' a.plan.pk %}{% endif %}">
+            {% if a.kind == 'signal' %}<span class="chip bad">{% icon "alert" 13 %}</span>{% else %}<span class="chip warn">{% icon "clock" 13 %}</span>{% endif %}
+            <span><b>{{ a.text|truncatechars:60 }}</b><br><span class="muted xs">{% if a.kind == 'signal' %}Early-warning signal triggered{% else %}Overdue since {{ a.due|date:"M j" }}{% endif %} · {{ a.plan.name }} · {{ a.code }}</span></span></a>
+          {% empty %}<p class="muted small" style="padding:10px 12px;margin:0">{% icon "shield-check" 16 %} All clear: no triggered signals or overdue actions.</p>{% endfor %}
+        </div>
+      </div>
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode"><span class="show-light">{% icon "moon" %}</span><span class="show-dark">{% icon "sun" %}</span></button>
+      <form method="post" action="{% url 'logout' %}" class="inline-form">{% csrf_token %}<button class="icon-btn" type="submit" aria-label="Log out" title="Log out">{% icon "logout" %}</button></form>
+    </header>
+    <main id="content" class="page {% block page_class %}{% endblock %}">
+      {% for m in messages %}<div class="msg {{ m.tags }}" role="status" data-flash="{{ m.tags }}">{{ m }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+      <p class="disclaimer">PreMortem is decision support, not a guarantee. AI-generated risks are suggestions you can edit or reject.</p>
+    </main>
   </div>
+</div>
+{% else %}
+<header class="public-nav">
+  <a class="brand" href="{% url 'home' %}" aria-label="PreMortem home"><img class="brand-logo show-light" src="{% static 'img/logo.png' %}?v={{ ASSET_V }}" alt="PreMortem" width="172" height="44"><img class="brand-logo show-dark" src="{% static 'img/logo-on-dark.png' %}?v={{ ASSET_V }}" alt="PreMortem" width="172" height="44"></a>
+  <nav><a href="{% url 'help' %}">How it works</a><button class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode"><span class="show-light">{% icon "moon" %}</span><span class="show-dark">{% icon "sun" %}</span></button><a class="btn" href="{% url 'login' %}">Log in</a><a class="btn btn-primary" href="{% url 'signup' %}">Sign up free</a></nav>
 </header>
-<main><div class="container">
-  {% for m in messages %}<div class="msg {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}
-  {% block content %}{% endblock %}
-  <p class="disclaimer">PreMortem is decision support, not a guarantee. AI-generated risks are suggestions you can edit or reject.</p>
-</div></main>
+<main id="content" style="max-width:1180px;margin:0 auto;padding:12px 32px 40px">
+  {% for m in messages %}<div class="msg {{ m.tags }}" role="status" data-flash="{{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block public_content %}{% endblock %}
+</main>
+{% endif %}
+{% endblock %}
+<script src="{% static 'js/app.js' %}?v={{ ASSET_V }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

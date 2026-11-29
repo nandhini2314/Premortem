@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.http import JsonResponse
+from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
@@ -6,7 +8,7 @@ from django.views.decorators.http import require_POST
 from agents.ai.library import INTERVIEWER_QUESTIONS
 from risks.selectors import current_risks, plan_summary, upcoming_mitigations
 
-from .access import get_owned_plan
+from .access import get_owned_plan, wants_json
 from .forms import FollowUpForm, GoalStepForm, PlanCreateForm, TimelineStepForm
 from .models import IntakeAnswer
 
@@ -21,7 +23,29 @@ TEMPLATE_CARDS = [
 
 
 def landing(request):
-    return redirect("dashboard" if request.user.is_authenticated else "login")
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    return render(request, "landing.html", {"agents": AGENT_CARDS})
+
+
+AGENT_CARDS = [
+    ("interviewer", "Interviewer", "Asks about goals, timeline, budget, team and dependencies so nothing is guessed."),
+    ("skeptic", "Skeptic", "Writes the failure story from six months in the future, then attacks the fixes."),
+    ("specialist", "Domain Specialist", "Adds the risks that are typical for events, small businesses or software."),
+    ("quantifier", "Quantifier", "Scores likelihood × impact, explains why and flags risks that trigger each other."),
+    ("planner", "Mitigation Planner", "Turns the top risks into owned, dated actions with warning signals."),
+    ("orchestrator", "Orchestrator", "Runs the pipeline, merges duplicates and keeps a transparent log of every step."),
+]
+
+
+def help_page(request, slug=None):
+    from django.http import Http404
+    from premortem.context import HELP_TOPICS
+    slug = slug or HELP_TOPICS[0][0]
+    titles = dict(HELP_TOPICS)
+    if slug not in titles:
+        raise Http404("No such help topic")
+    return render(request, "help.html", {"agents": AGENT_CARDS, "topic": slug, "topic_title": titles[slug]})
 
 
 @login_required
@@ -34,10 +58,14 @@ def dashboard(request):
         cards.append({"plan": p, **s, "pct_total": min(100, round(100 * s["total"] / (s["count"] * 25))) if s["count"] else 0,
                       "pct_residual": min(100, round(100 * s["residual"] / (s["count"] * 25))) if s["count"] else 0})
     upcoming, due_week = upcoming_mitigations(request.user)
+    triggered_total = sum(c["triggered"] for c in cards if c["plan"].status != "archived")
     active = [c for c in cards if c["plan"].status != "archived"]
     analysed = [c for c in active if c["count"]]
+    from teams.models import TeamMember
+    shared = (TeamMember.objects.filter(user=request.user).exclude(plan__owner=request.user)
+              .select_related("plan", "plan__owner").exclude(plan__status="archived"))
     return render(request, "plans/dashboard.html", {
-        "cards": cards,
+        "cards": cards, "shared": shared, "triggered_total": triggered_total,
         "stats": {
             "active": len(active),
             "high": sum(c["high"] for c in active),
@@ -96,6 +124,57 @@ def plan_intake(request, plan_id):
         "answers": plan.answers.all(),
         "ready": bool(plan.goal and plan.launch_date),
     })
+
+
+@login_required
+@require_POST
+def intake_autosave(request, plan_id):
+    """Best-effort save of a half-finished step. Invalid values are skipped, never errors: the real validation
+    happens when the person presses Next."""
+    from datetime import date
+    from decimal import Decimal, InvalidOperation
+
+    from agents.ai import guardrails
+
+    plan = get_owned_plan(request, plan_id)
+    P = request.POST
+    changed = []
+    for field, limit in (("goal", 600), ("constraints", 600)):
+        if field in P:
+            try:
+                setattr(plan, field, guardrails.check_text(P[field], limit))
+                changed.append(field)
+            except guardrails.InvalidRequest:
+                pass
+    if P.get("launch_date"):
+        try:
+            plan.launch_date = date.fromisoformat(P["launch_date"])
+            changed.append("launch_date")
+        except ValueError:
+            pass
+    if "budget" in P:
+        try:
+            plan.budget = Decimal(P["budget"]) if P["budget"].strip() else None
+            if plan.budget is None or plan.budget >= 0:
+                changed.append("budget")
+        except InvalidOperation:
+            pass
+    if P.get("team_size", "").isdigit() and 1 <= int(P["team_size"]) <= 500:
+        plan.team_size = int(P["team_size"])
+        changed.append("team_size")
+    questions = INTERVIEWER_QUESTIONS.get(plan.template, INTERVIEWER_QUESTIONS["custom"])
+    for n, q in enumerate(questions):
+        key = f"q{n}"
+        if key in P:
+            try:
+                a = guardrails.check_text(P[key], 600)
+            except guardrails.InvalidRequest:
+                continue
+            IntakeAnswer.objects.update_or_create(plan=plan, question=q, defaults={"answer": a, "skipped": not a})
+            changed.append(key)
+    if changed:
+        plan.save()
+    return JsonResponse({"ok": True, "saved": changed, "time": timezone.localtime().strftime("%-I:%M %p")})
 
 
 @login_required

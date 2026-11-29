@@ -1,44 +1,46 @@
 {% extends "base.html" %}
+{% load ui_tags %}
 {% block title %}Intake · {{ plan.name }}{% endblock %}
+{% block page_class %}narrow{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard' %}">Dashboard</a> {% icon "chevron" 14 %} <b>{{ plan.name|truncatechars:34 }}</b> {% icon "chevron" 14 %} Intake{% endblock %}
 {% block content %}
-<div class="page-head"><div><div class="muted small">{{ plan.get_template_display }}</div><h1>{{ plan.name }}</h1></div></div>
+<div class="page-head"><div><div class="chip brand" style="margin-bottom:8px">{{ plan.get_template_display }}</div><h1>{{ plan.name }}</h1></div></div>
 <div class="stepper" aria-label="Progress">
-  {% for n, label in steps %}
-  <a class="step {% if n == step %}on{% elif n < step %}done{% endif %}" href="?step={{ n }}" style="text-decoration:none"><i>{% if n < step %}✓{% else %}{{ n }}{% endif %}</i>{{ label }}</a>
-  {% endfor %}
+  {% for n, label in steps %}<a class="step {% if n == step %}on{% elif n < step %}done{% endif %}" href="?step={{ n }}" {% if n == step %}aria-current="step"{% endif %}><i>{% if n < step %}{% icon "check" 14 %}{% else %}{{ n }}{% endif %}</i>{{ label }}</a>{% endfor %}
 </div>
 
-<div class="card" style="max-width:760px">
+<div class="card">
 {% if step == 4 %}
-  <h2>Review and run the agents</h2>
-  <table>
-    <tr><th>Goal</th><td>{{ plan.goal|default:"—" }}</td></tr>
-    <tr><th>Target date</th><td>{{ plan.launch_date|default:"—" }}</td></tr>
-    <tr><th>Budget</th><td>{% if plan.budget is not None %}${{ plan.budget }}{% else %}Not given — the agents will flag it{% endif %}</td></tr>
-    <tr><th>Team size</th><td>{{ plan.team_size }}</td></tr>
-    <tr><th>Constraints</th><td>{{ plan.constraints|default:"None" }}</td></tr>
-    {% for a in answers %}<tr><th>Interviewer: {{ a.question|truncatechars:50 }}</th><td>{% if a.answer %}{{ a.answer }}{% else %}<span class="muted">Skipped (flagged for later)</span>{% endif %}</td></tr>{% endfor %}
-  </table>
-  {% if not ready %}<div class="msg warning" style="margin-top:14px">Goal and target date are required. Go back to steps 1–2.</div>{% endif %}
-  <div class="actions" style="margin-top:18px; justify-content:space-between">
-    <a class="btn" href="?step=3">Back</a>
-    {% if ready %}{% include "partials/run_form.html" with label="Run the agents" tone_toggle=True %}{% endif %}
-  </div>
-  <p class="muted small">The run takes a few seconds with offline rules and up to a minute with an AI model. Please keep this page open.</p>
+  <h2 style="margin-bottom:6px">Review and run the agents</h2>
+  <p class="muted small">Check the details below. The agents will treat anything missing as uncertain.</p>
+  <dl class="review-list" style="margin:0">
+    <dt>Goal</dt><dd>{{ plan.goal|default:"—" }}</dd>
+    <dt>Target date</dt><dd>{{ plan.launch_date|date:"F j, Y"|default:"—" }}</dd>
+    <dt>Budget</dt><dd>{% if plan.budget is not None %}${{ plan.budget|floatformat:"0g" }}{% else %}<span class="muted">Not given: the agents will flag it</span>{% endif %}</dd>
+    <dt>Team size</dt><dd>{{ plan.team_size }}</dd>
+    <dt>Constraints</dt><dd>{{ plan.constraints|default:"None" }}</dd>
+    {% for a in answers %}<dt>{{ a.question|truncatechars:56 }}</dt><dd>{% if a.answer %}{{ a.answer }}{% else %}<span class="muted">Skipped (flagged for later)</span>{% endif %}</dd>{% endfor %}
+  </dl>
+  {% if not ready %}<div class="msg warning" style="margin-top:16px">{% icon "alert" 18 %} Goal and target date are required. Go back to steps 1–2.</div>{% endif %}
+  <div class="row between" style="margin-top:22px"><a class="btn" href="?step=3">Back</a>
+    {% if ready %}{% include "partials/run_form.html" with label="Run the agents" tone_toggle=True icon_name="zap" %}{% endif %}</div>
+  <p class="muted small" style="margin:14px 0 0">{% icon "info" 14 %} With the built-in rules the run takes a few seconds; with an AI model it can take up to a minute. You will see live progress.</p>
 {% else %}
-  <form method="post">{% csrf_token %}
-    {% if step == 1 %}<h2>1 · Goal</h2>{% elif step == 2 %}<h2>2 · Timeline and budget</h2>{% else %}<h2>3 · Interviewer follow-up questions</h2>
-      <div class="agent-panel" style="margin-bottom:16px"><b>Interviewer agent</b><div class="small">Answer what you can; skipped questions are flagged so the agents treat that area as uncertain.</div></div>{% endif %}
+  <form method="post" id="intake-form" data-autosave="{% url 'intake_autosave' plan.pk %}">{% csrf_token %}
+    {% if step == 1 %}<h2 style="margin-bottom:16px">1 · Goal</h2>{% elif step == 2 %}<h2 style="margin-bottom:16px">2 · Timeline and budget</h2>{% else %}<h2 style="margin-bottom:12px">3 · Follow-up questions</h2>
+      <div class="agent-panel"><span class="av">{% icon "chat" 18 %}</span><div><b>Interviewer agent</b><div class="small">Answer what you can. Skipped questions are flagged so the agents treat that area as uncertain.</div></div></div>{% endif %}
     {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     {% if step == 2 %}
       <div class="form-row">{% include "partials/field.html" with field=form.launch_date %}{% include "partials/field.html" with field=form.budget %}{% include "partials/field.html" with field=form.team_size %}</div>
       {% include "partials/field.html" with field=form.constraints %}
-      <div class="help" style="margin:-8px 0 12px">Tip: rough numbers are fine. The agents will flag what is missing.</div>
+      <div class="help" style="margin:-8px 0 12px">{% icon "info" 13 %} Tip: rough numbers are fine. The agents will flag what is missing.</div>
     {% else %}{% for field in form %}{% include "partials/field.html" with field=field %}{% endfor %}{% endif %}
-    <div class="actions" style="justify-content:space-between;margin-top:8px">
-      <span>{% if step > 1 %}<a class="btn" href="?step={{ step|add:'-1' }}">Back</a>{% endif %}</span>
-      <span class="actions"><button class="btn" name="save_draft" value="1" type="submit">Save draft</button><button class="btn btn-primary" type="submit">Next</button></span>
+    <div class="row between" style="margin-top:10px">
+      <span class="autosave"><span class="dot"></span><span id="autosave-text">Changes are saved automatically</span></span>
+      <span class="row">{% if step > 1 %}<a class="btn" href="?step={{ step|add:'-1' }}">Back</a>{% endif %}<button class="btn" name="save_draft" value="1" type="submit">Save draft</button><button class="btn btn-primary" type="submit">Next {% icon "arrow-right" 16 %}</button></span>
     </div>
+    <div class="bar" style="margin-top:18px" aria-hidden="true"><span style="width:{% widthratio step 4 100 %}%"></span></div>
+    <div class="muted xs" style="margin-top:6px">Step {{ step }} of 4</div>
   </form>
 {% endif %}
 </div>

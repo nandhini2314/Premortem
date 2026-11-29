@@ -1,27 +1,25 @@
 {% extends "base.html" %}
+{% load ui_tags %}
 {% block title %}{{ plan.name }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard' %}">Dashboard</a> {% icon "chevron" 14 %} <a href="{% url 'plan_overview' plan.pk %}">{{ plan.name|truncatechars:34 }}</a>{% endblock %}
 {% block content %}
-<div class="plan-head">
-  <div class="page-head" style="margin-bottom:0">
-    <div>
-      <div class="muted small"><a href="{% url 'dashboard' %}">My Plans</a> / {{ plan.get_template_display }}</div>
+{% with run=plan.latest_run %}
+<div class="plan-head no-print">
+  <div class="plan-hero">
+    <span class="t-ico {{ plan.template }}" style="width:52px;height:52px;border-radius:14px">{% if plan.template == 'event' %}{% icon "party" 24 %}{% elif plan.template == 'business' %}{% icon "store" 24 %}{% elif plan.template == 'software' %}{% icon "code" 24 %}{% else %}{% icon "sparkle" 24 %}{% endif %}</span>
+    <div class="title">
       <h1>{{ plan.name }}</h1>
+      <div class="meta">
+        <span class="chip brand">{{ plan.get_template_display }}</span>
+        {% if plan.status == 'draft' %}<span class="chip warn">Draft</span>{% elif plan.status == 'archived' %}<span class="chip">Archived</span>{% endif %}
+        {% if run %}<span class="chip">Run #{{ run.number }}</span><span class="chip {% if run.mode == 'offline' %}{% else %}info{% endif %}" title="{{ run.get_mode_display }}">{% icon "bot" 12 %} {{ run.get_mode_display|truncatechars:24 }}</span>{% endif %}
+        {% if plan.launch_date %}<span class="muted small">{% icon "calendar" 14 %} Target {{ plan.launch_date|date:"M j, Y" }}</span>{% endif %}
+      </div>
     </div>
-    <div class="actions">
-      {% if plan.latest_run %}<span class="chip brand">Run #{{ plan.latest_run.number }} · {{ plan.latest_run.get_mode_display|truncatechars:22 }}</span>{% endif %}
-    </div>
+    {% if run %}<div class="health-box">{% ring run.health 54 %}<div><small>Plan health</small><strong>{{ run.health|health_word }}</strong></div></div>{% endif %}
   </div>
-  <nav class="tabs" aria-label="Plan sections">
-    {% with t=active_tab %}
-    <a href="{% url 'plan_overview' plan.pk %}" class="{% if t == 'overview' %}on{% endif %}">Overview</a>
-    <a href="{% url 'plan_story' plan.pk %}" class="{% if t == 'story' %}on{% endif %}">Story</a>
-    <a href="{% url 'risk_list' plan.pk %}" class="{% if t == 'risks' %}on{% endif %}">Risks</a>
-    <a href="{% url 'plan_heatmap' plan.pk %}" class="{% if t == 'heatmap' %}on{% endif %}">Heatmap</a>
-    <a href="{% url 'plan_mitigations' plan.pk %}" class="{% if t == 'mitigations' %}on{% endif %}">Mitigations</a>
-    <a href="{% url 'plan_transcript' plan.pk %}" class="{% if t == 'transcript' %}on{% endif %}">Transcript</a>
-    <a href="{% url 'plan_health' plan.pk %}" class="{% if t == 'health' %}on{% endif %}">Health</a>
-    {% endwith %}
-  </nav>
+  {% plan_tabs plan active_tab %}
 </div>
+{% endwith %}
 {% block plan_content %}{% endblock %}
 {% endblock %}

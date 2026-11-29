@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}{{ topic_title }} · How it works{% endblock %}
+{% block page_class %}narrow{% endblock %}
+{% block crumbs %}<a href="{% url 'help' %}">How it works</a> <span class="sep">›</span> <b>{{ topic_title }}</b>{% endblock %}
+{% block public_content %}<div style="max-width:860px;margin:0 auto">
+  <nav class="help-pills" aria-label="How it works topics">{% for slug, title in help_topics %}<a href="{% url 'help_topic' slug %}" class="{% if topic == slug %}on{% endif %}"{% if topic == slug %} aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}</nav>
+  {% include "help_body.html" %}</div>{% endblock %}
+{% block content %}{% include "help_body.html" %}{% endblock %}

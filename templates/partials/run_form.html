@@ -1,6 +1,7 @@
-<form method="post" action="{% url 'run_agents' plan.pk %}" class="inline-form">{% csrf_token %}
+{% load ui_tags %}
+<form method="post" action="{% url 'run_agents' plan.pk %}" class="inline-form run-form">{% csrf_token %}
   {% if tone_toggle %}
   <select name="tone" class="mini" aria-label="Tone"><option value="realistic">Tone: Realistic</option><option value="harsh">Tone: Harsh</option></select>
   {% endif %}
-  <button class="btn {{ btn_class|default:'btn-primary' }}" type="submit">{{ label|default:"Run agents" }}</button>
+  <button class="btn {{ btn_class|default:'btn-primary' }}" type="submit">{% icon icon_name|default:"zap" 16 %} {{ label|default:"Run agents" }}</button>
 </form>

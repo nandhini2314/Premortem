@@ -1,28 +1,36 @@
 {% extends "plan_base.html" %}
+{% load ui_tags %}
 {% block plan_content %}
 {% if not run %}
-<div class="card empty"><h2>This plan has not been analysed yet</h2><p>Finish the intake, then run the agents.</p>
-  <a class="btn btn-primary" href="{% url 'plan_intake' plan.pk %}?step=1">Go to intake</a></div>
+<div class="card empty" style="margin-top:20px"><div class="art">{% icon "zap" 30 %}</div><h2>This plan has not been analysed yet</h2><p>Finish the intake, then run the agents to get a failure story, a ranked risk register and mitigations.</p>
+  <a class="btn btn-primary btn-lg" href="{% url 'plan_intake' plan.pk %}?step={% if plan.goal and plan.launch_date %}4{% else %}1{% endif %}">Go to intake</a></div>
 {% else %}
-<div class="grid grid-4" style="margin-bottom:18px">
-  <div class="card stat"><div class="num">{{ count }}</div><div class="lbl">Risks found</div></div>
-  <div class="card stat"><div class="num">{{ high }}</div><div class="lbl">High severity</div></div>
-  <div class="card stat"><div class="num">{{ total }} → {{ residual }}</div><div class="lbl">Total → residual risk</div></div>
-  <div class="card stat"><div class="num">{{ health }}</div><div class="lbl">Plan health (0–100)</div></div>
+{% if triggered %}<div class="alert-banner" style="margin-top:20px" role="alert">{% icon "alert" 22 %}<div><b>{{ triggered }} early-warning signal{{ triggered|pluralize }} triggered.</b> <a href="{% url 'plan_mitigations' plan.pk %}">Review them on the Mitigations tab →</a></div></div>{% endif %}
+<div class="grid cols-4" style="margin:20px 0">
+  <div class="card stat"><span class="tile">{% icon "list" 22 %}</span><span><span class="num">{{ count }}</span><br><span class="lbl">Risks found</span></span></div>
+  <div class="card stat"><span class="tile red">{% icon "alert" 22 %}</span><span><span class="num">{{ high }}</span><br><span class="lbl">High severity</span></span></div>
+  <div class="card stat"><span class="tile green">{% icon "trend-down" 22 %}</span><span><span class="num">{{ total }} → {{ residual }}</span><br><span class="lbl">Total → residual risk</span></span></div>
+  <div class="card stat"><span class="tile amber">{% icon "tasks" 22 %}</span><span><span class="num">{{ open_tasks }}</span><br><span class="lbl">Open actions{% if due %} · {{ due }} due soon{% endif %}</span></span></div>
 </div>
-<div class="grid grid-2">
-  <div class="card"><h2>Top risks</h2>
-    <table><tbody>{% for r in top_risks %}<tr><td><b>{{ r.code }}</b></td><td>{{ r.title }}<div class="muted small">{{ r.category }}</div></td><td class="score">{{ r.score }} <span class="chip {{ r.severity }}">{{ r.severity }}</span></td></tr>{% endfor %}</tbody></table>
-    <p class="small"><a href="{% url 'risk_list' plan.pk %}">See the full register →</a></p></div>
-  <div class="card"><h2>Plan details</h2>
-    <p class="small"><b>Goal.</b> {{ plan.goal }}</p>
-    <p class="small"><b>Target date.</b> {{ plan.launch_date }} · <b>Budget.</b> {% if plan.budget is not None %}${{ plan.budget }}{% else %}n/a{% endif %} · <b>Team.</b> {{ plan.team_size }}</p>
-    <div class="actions">{% include "partials/run_form.html" with label="Re-run analysis" btn_class="btn" %}<a class="btn" href="{% url 'plan_intake' plan.pk %}?step=1">Edit plan</a></div>
-    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
-    <div class="actions">
-      <form method="post" action="{% url 'plan_archive' plan.pk %}">{% csrf_token %}<button class="btn btn-sm">{% if plan.status == 'archived' %}Restore{% else %}Archive{% endif %}</button></form>
-      <form method="post" action="{% url 'plan_delete' plan.pk %}" onsubmit="return confirm('Delete this plan and all its runs?')">{% csrf_token %}<button class="btn btn-sm btn-danger">Delete</button></form>
-    </div>
+<div class="grid cols-2-1">
+  <div class="card"><div class="card-head"><h2>{% icon "alert" %} Top risks</h2><a class="small" href="{% url 'risk_list' plan.pk %}">Full register {% icon "arrow-right" 13 %}</a></div>
+    <div class="table-wrap"><table><tbody>{% for r in top_risks %}
+      <tr><td style="width:60px"><a class="chip code" href="{% url 'risk_list' plan.pk %}?focus={{ r.code }}#{{ r.code }}">{{ r.code }}</a></td><td><div class="risk-title">{{ r.title }}</div><div class="risk-sub">{{ r.category }}</div></td><td class="score right">{{ r.score }} <span class="chip {{ r.severity }}">{{ r.severity }}</span></td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="stack">
+    <div class="card"><div class="card-head"><h2>{% icon "target" %} Next steps</h2></div>
+      <ol class="small" style="margin:0;padding-left:20px;line-height:1.9">
+        <li><a href="{% url 'plan_story' plan.pk %}">Read the failure story</a></li>
+        <li><a href="{% url 'risk_list' plan.pk %}">Correct any scores you disagree with</a></li>
+        <li><a href="{% url 'plan_mitigations' plan.pk %}">Assign owners and dates to actions</a></li>
+        <li><a href="{% url 'team_home' plan.pk %}">Ask your team for their private risks</a></li>
+        <li><a href="{% url 'plan_report' plan.pk %}">Export a report</a></li></ol></div>
+    <div class="card"><div class="card-head"><h2>{% icon "file" %} Plan details</h2></div>
+      <p class="small"><b>Goal.</b> {{ plan.goal }}</p>
+      <p class="small muted" style="margin:0">Target {{ plan.launch_date|date:"M j, Y" }} · Budget {% if plan.budget is not None %}${{ plan.budget|floatformat:"0g" }}{% else %}n/a{% endif %} · Team of {{ plan.team_size }}</p>
+      <div class="row" style="margin-top:14px">{% include "partials/run_form.html" with label="Re-run analysis" btn_class="btn" icon_name="refresh" %}<a class="btn" href="{% url 'plan_intake' plan.pk %}?step=1">{% icon "edit" 16 %} Edit plan</a></div></div>
+    <div class="card"><div class="row">
+      <form method="post" action="{% url 'plan_archive' plan.pk %}">{% csrf_token %}<button class="btn btn-sm">{% icon "archive" 14 %} {% if plan.status == 'archived' %}Restore{% else %}Archive{% endif %}</button></form>
+      <form method="post" action="{% url 'plan_delete' plan.pk %}" data-confirm="Delete “{{ plan.name }}” and all of its runs, risks and tasks? This cannot be undone." data-confirm-label="Delete plan">{% csrf_token %}<button class="btn btn-sm btn-danger">{% icon "trash" 14 %} Delete</button></form></div></div>
   </div>
 </div>
 {% endif %}

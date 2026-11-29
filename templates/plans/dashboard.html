@@ -1,52 +1,82 @@
 {% extends "base.html" %}
-{% block title %}My Plans{% endblock %}
+{% load ui_tags humanize %}
+{% block title %}Dashboard{% endblock %}
+{% block crumbs %}<b>Dashboard</b>{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>My Plans</h1><p class="muted" style="margin:0">Everything that could go wrong, in one place.</p></div>
-  <a class="btn btn-primary" href="{% url 'plan_create' %}">+ New plan</a>
+  <div><h1>Good {% now "G" as hr %}{% if hr|add:0 < 12 %}morning{% elif hr|add:0 < 18 %}afternoon{% else %}evening{% endif %}, {{ user.first_name|default:user.username }}</h1><p>Everything that could go wrong, in one place.</p></div>
+  <a class="btn btn-primary btn-lg" href="{% url 'plan_create' %}">{% icon "plus" 18 %} New plan</a>
 </div>
 
-<div class="grid grid-4" style="margin-bottom:22px">
-  <div class="card stat"><div class="num">{{ stats.active }}</div><div class="lbl">Active plans</div></div>
-  <div class="card stat"><div class="num">{{ stats.high }}</div><div class="lbl">High risks</div></div>
-  <div class="card stat"><div class="num">{{ stats.due_week }}</div><div class="lbl">Mitigations due this week</div></div>
-  <div class="card stat"><div class="num">{% if stats.avg_health is not None %}{{ stats.avg_health }}{% else %}–{% endif %}</div><div class="lbl">Avg. plan health (0–100)</div></div>
+{% if triggered_total %}
+<div class="alert-banner" role="alert">{% icon "alert" 22 %}<div><b>{{ triggered_total }} early-warning signal{{ triggered_total|pluralize }} triggered.</b> Something you watch for has started to happen. Open the plan’s Mitigations tab to respond.</div></div>
+{% endif %}
+
+<div class="grid cols-4" style="margin-bottom:22px">
+  <button type="button" class="card stat" data-filter="all" aria-label="Show all plans"><span class="tile">{% icon "layers" 22 %}</span><span><span class="num">{{ stats.active }}</span><br><span class="lbl">Active plans</span></span></button>
+  <button type="button" class="card stat" data-filter="high"><span class="tile red">{% icon "alert" 22 %}</span><span><span class="num">{{ stats.high }}</span><br><span class="lbl">High risks · click to filter</span></span></button>
+  <button type="button" class="card stat" data-filter="due"><span class="tile amber">{% icon "clock" 22 %}</span><span><span class="num">{{ stats.due_week }}</span><br><span class="lbl">Actions due this week</span></span></button>
+  <button type="button" class="card stat" data-filter="weak"><span class="tile green">{% icon "shield-check" 22 %}</span><span><span class="num">{% if stats.avg_health is not None %}{{ stats.avg_health }}{% else %}–{% endif %}</span><br><span class="lbl">Avg. plan health</span></span></button>
 </div>
 
-<div class="grid grid-2">
+<div class="grid cols-2-1">
   <section>
-    <h2>Your plans</h2>
-    {% for c in cards %}
-    <div class="card">
-      <div class="page-head" style="margin-bottom:8px">
-        <div>
-          <h3 style="font-size:1.1rem;margin:0"><a href="{{ c.plan.get_absolute_url }}">{{ c.plan.name }}</a></h3>
-          <span class="chip brand">{{ c.plan.get_template_display }}</span>
-          {% if c.plan.status == 'draft' %}<span class="chip">Draft</span>{% elif c.plan.status == 'archived' %}<span class="chip">Archived</span>{% endif %}
-          {% if c.triggered %}<span class="chip warn">{{ c.triggered }} signal{{ c.triggered|pluralize }} triggered</span>{% endif %}
-        </div>
-        {% if c.plan.status == 'draft' %}<a class="btn btn-sm" href="{% url 'plan_intake' c.plan.pk %}">Continue intake</a>
-        {% else %}<a class="btn btn-sm" href="{{ c.plan.get_absolute_url }}">Open</a>{% endif %}
-      </div>
-      {% if c.count %}
-      <div class="bar-row"><span>Risk</span><div class="bar risk"><span style="width:{{ c.pct_total }}%"></span></div><b>{{ c.total }}</b></div>
-      <div class="bar-row"><span>Residual</span><div class="bar resid"><span style="width:{{ c.pct_residual }}%"></span></div><b>{{ c.residual }}</b></div>
-      <div class="muted small">{{ c.count }} risks · {{ c.high }} high · health {{ c.health }}/100</div>
-      {% else %}<div class="muted small">No analysis yet.</div>{% endif %}
+    <div class="row between" style="margin-bottom:12px">
+      <h2>Your plans</h2>
+      <div class="search-box" style="width:240px">{% icon "search" 16 %}<input type="search" id="plan-search" data-search placeholder="Search plans  ( / )" aria-label="Search plans"></div>
     </div>
+    <div class="stack">
+    {% for c in cards %}
+      <article class="card lift plan-card" data-plan-card data-name="{{ c.plan.name|lower }}" data-high="{{ c.high }}" data-due="{{ c.due }}" data-health="{% if c.count %}{{ c.health }}{% endif %}">
+        <div class="top">
+          <span class="t-ico {{ c.plan.template }}">{% if c.plan.template == 'event' %}{% icon "party" 20 %}{% elif c.plan.template == 'business' %}{% icon "store" 20 %}{% elif c.plan.template == 'software' %}{% icon "code" 20 %}{% else %}{% icon "sparkle" 20 %}{% endif %}</span>
+          <div class="grow" style="min-width:0">
+            <h3><a href="{{ c.plan.get_absolute_url }}">{{ c.plan.name }}</a></h3>
+            <div class="row" style="gap:6px;margin-top:6px">
+              <span class="chip brand">{{ c.plan.get_template_display }}</span>
+              {% if c.plan.status == 'draft' %}<span class="chip warn">Draft</span>{% elif c.plan.status == 'archived' %}<span class="chip">Archived</span>{% endif %}
+              {% if c.triggered %}<span class="chip bad">{% icon "alert" 12 %} {{ c.triggered }} signal{{ c.triggered|pluralize }} triggered</span>{% endif %}
+              {% if c.due %}<span class="chip warn">{{ c.due }} due soon</span>{% endif %}
+            </div>
+          </div>
+          {% if c.count %}{% ring c.health 56 %}{% endif %}
+        </div>
+        {% if c.count %}
+        <div>
+          <div class="sev-split" role="img" aria-label="{{ c.high }} high, {{ c.med }} medium, {{ c.low }} low severity risks">{% if c.high %}<i class="h" style="flex:{{ c.high }}"></i>{% endif %}{% if c.med %}<i class="m" style="flex:{{ c.med }}"></i>{% endif %}{% if c.low %}<i class="l" style="flex:{{ c.low }}"></i>{% endif %}</div>
+          <div class="row between small muted" style="margin-top:8px"><span>{{ c.count }} risks · <b style="color:var(--high)">{{ c.high }} high</b> · {{ c.med }} med · {{ c.low }} low</span><span>Risk {{ c.total }} → residual <b style="color:var(--ink)">{{ c.residual }}</b></span></div>
+        </div>
+        {% else %}<p class="small muted" style="margin:0">Not analysed yet. Finish the intake to run the agents.</p>{% endif %}
+        <div class="row between">
+          <span class="muted xs">Updated {{ c.plan.updated_at|naturaltime }}</span>
+          {% if c.plan.status == 'draft' %}<a class="btn btn-sm" href="{% url 'plan_intake' c.plan.pk %}">Continue intake {% icon "arrow-right" 14 %}</a>
+          {% else %}<a class="btn btn-sm" href="{{ c.plan.get_absolute_url }}">Open {% icon "arrow-right" 14 %}</a>{% endif %}
+        </div>
+      </article>
     {% empty %}
-    <div class="card empty"><h3>No plans yet</h3><p>Pick a template and let the agents imagine how it could fail.</p><a class="btn btn-primary" href="{% url 'plan_create' %}">Start your first plan</a></div>
+      <div class="card empty"><div class="art">{% icon "shield" 30 %}</div><h3>No plans yet</h3><p>Pick a template and let the agents imagine how it could fail.</p>
+        <a class="btn btn-primary" href="{% url 'plan_create' %}">Start your first plan</a> <a class="btn" href="{% url 'demo' %}">Open the demo</a></div>
     {% endfor %}
-    <p class="small"><a href="?archived={% if show_archived %}0{% else %}1{% endif %}">{% if show_archived %}Hide{% else %}Show{% endif %} archived plans</a></p>
+    <div id="no-match" class="card empty hide"><h3>No plans match</h3><p>Clear the filter or the search to see your plans again.</p></div>
+    </div>
+    <p class="small" style="margin-top:14px"><a href="?archived={% if show_archived %}0{% else %}1{% endif %}">{% if show_archived %}Hide{% else %}Show{% endif %} archived plans</a></p>
+
+    {% if shared %}
+    <h2 style="margin:28px 0 12px">Shared with me</h2>
+    <div class="stack">{% for m in shared %}
+      <div class="card row between"><div><b>{{ m.plan.name }}</b><div class="small muted">Owned by {{ m.plan.owner.get_full_name|default:m.plan.owner.username }} · {% if m.submitted %}you have submitted{% else %}waiting for your risks{% endif %}</div></div>
+        <a class="btn btn-sm" href="{% url 'team_home' m.plan.pk %}">{% icon "users" 14 %} Open team page</a></div>{% endfor %}</div>
+    {% endif %}
   </section>
+
   <aside>
-    <h2>Upcoming mitigations</h2>
+    <h2 style="margin-bottom:12px">Upcoming mitigations</h2>
     <div class="card">
       {% for m in upcoming %}
-      <div class="signal">
-        <div><div style="font-weight:600">{{ m.title|truncatechars:60 }}</div>
-          <div class="muted small">{{ m.risk.plan.name }} · {{ m.risk.code }} · <span {% if m.is_overdue %}style="color:var(--high);font-weight:700"{% endif %}>{% if m.due_date %}due {{ m.due_date|date:"M j" }}{% if m.is_overdue %} (overdue){% endif %}{% else %}no date{% endif %}</span></div></div>
-        <form method="post" action="{% url 'mitigation_status' m.risk.plan_id m.pk %}">{% csrf_token %}<input type="hidden" name="status" value="done"><input type="hidden" name="next" value="{% url 'dashboard' %}"><button class="btn btn-sm" title="Mark as done">✓ Done</button></form>
+      <div class="task-row">
+        <form method="post" action="{% url 'mitigation_status' m.risk.plan_id m.pk %}">{% csrf_token %}<input type="hidden" name="status" value="done"><input type="hidden" name="next" value="{% url 'dashboard' %}"><button class="check-btn" title="Mark as done" aria-label="Mark “{{ m.title|truncatechars:40 }}” as done">{% icon "check" 14 %}</button></form>
+        <div class="grow" style="min-width:0"><div style="font-weight:600;font-size:.9rem">{{ m.title|truncatechars:62 }}</div>
+          <div class="muted xs">{{ m.risk.plan.name|truncatechars:26 }} · <span class="chip code" style="padding:0 6px">{{ m.risk.code }}</span> · <span {% if m.is_overdue %}style="color:var(--high);font-weight:700"{% endif %}>{% if m.due_date %}{{ m.due_date|date:"M j" }}{% if m.is_overdue %} · overdue{% endif %}{% else %}no date{% endif %}</span></div></div>
       </div>
       {% empty %}<p class="muted small" style="margin:0">Nothing due. Accepted mitigations appear here.</p>{% endfor %}
     </div>

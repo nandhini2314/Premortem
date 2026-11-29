@@ -1,0 +1,12 @@
+{% load ui_tags %}
+<nav class="tabs" aria-label="Plan sections">
+  <a href="{% url 'plan_overview' plan.pk %}" class="{% if active == 'overview' %}on{% endif %}">{% icon "dashboard" 16 %} Overview</a>
+  <a href="{% url 'plan_story' plan.pk %}" class="{% if active == 'story' %}on{% endif %}">{% icon "story" 16 %} Story</a>
+  <a href="{% url 'risk_list' plan.pk %}" class="{% if active == 'risks' %}on{% endif %}">{% icon "list" 16 %} Risks {% if n_risks %}<span class="n">{{ n_risks }}</span>{% endif %}</a>
+  <a href="{% url 'plan_heatmap' plan.pk %}" class="{% if active == 'heatmap' %}on{% endif %}">{% icon "grid" 16 %} Heatmap</a>
+  <a href="{% url 'plan_mitigations' plan.pk %}" class="{% if active == 'mitigations' %}on{% endif %}">{% icon "tasks" 16 %} Mitigations {% if n_triggered %}<span class="n alert" title="Triggered signals">{{ n_triggered }}</span>{% elif n_open %}<span class="n">{{ n_open }}</span>{% endif %}</a>
+  <a href="{% url 'team_home' plan.pk %}" class="{% if active == 'team' %}on{% endif %}">{% icon "users" 16 %} Team</a>
+  <a href="{% url 'plan_transcript' plan.pk %}" class="{% if active == 'transcript' %}on{% endif %}">{% icon "chat" 16 %} Transcript</a>
+  <a href="{% url 'plan_health' plan.pk %}" class="{% if active == 'health' %}on{% endif %}">{% icon "activity" 16 %} Health</a>
+  <a href="{% url 'plan_report' plan.pk %}" class="push {% if active == 'report' %}on{% endif %}">{% icon "file" 16 %} Report</a>
+</nav>

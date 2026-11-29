@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}Account{% endblock %}
+{% block page_class %}narrow{% endblock %}
+{% block crumbs %}<b>Account &amp; settings</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Account &amp; settings</h1><p>Signed in as <b>{{ user.username }}</b> · {{ plan_count }} plan{{ plan_count|pluralize }}</p></div></div>
+<div class="card"><div class="card-head"><h2>{% icon "edit" %} Profile</h2></div>
+  <form method="post">{% csrf_token %}
+    <div class="form-row">{% include "partials/field.html" with field=form.first_name %}{% include "partials/field.html" with field=form.last_name %}</div>
+    {% include "partials/field.html" with field=form.email %}
+    <p class="help" style="margin:-8px 0 14px">Your e-mail is used for password reset and when teammates invite you by address.</p>
+    <button class="btn btn-primary" type="submit">Save profile</button></form></div>
+<div class="card"><div class="card-head"><h2>{% icon "sun" %} Appearance</h2></div>
+  <p class="small muted">Switch between light and dark. Your choice is remembered in this browser.</p>
+  <button class="btn" type="button" id="theme-toggle"><span class="show-light">{% icon "moon" 16 %} Switch to dark mode</span><span class="show-dark">{% icon "sun" 16 %} Switch to light mode</span></button></div>
+<div class="card"><div class="card-head"><h2>{% icon "keyboard" %} Keyboard shortcuts</h2></div>
+  <div class="small" style="display:grid;grid-template-columns:auto 1fr;gap:8px 18px"><span><kbd>g</kbd> then <kbd>d</kbd></span><span>Go to the dashboard</span><span><kbd>n</kbd></span><span>New plan</span><span><kbd>/</kbd></span><span>Focus search on the page</span><span><kbd>?</kbd></span><span>Open the help guide</span></div></div>
+<div class="card"><div class="card-head"><h2>{% icon "lock" %} Security</h2></div>
+  {% if has_password %}<a class="btn" href="{% url 'password_change' %}">Change password</a>{% else %}<p class="small muted" style="margin:0">This account signs in without a password (demo or Google).</p>{% endif %}</div>
+<div class="card" style="border-color:var(--high-line)"><div class="card-head"><h2 style="color:var(--high)">{% icon "alert" %} Delete account</h2></div>
+  {% if is_demo %}<p class="small muted" style="margin:0">The shared demo account cannot be deleted.</p>{% else %}
+  <p class="small muted">Permanently deletes your account, plans, runs, risks and tasks. This cannot be undone.</p>
+  <form method="post" action="{% url 'account_delete' %}" class="stack">{% csrf_token %}
+    {% if has_password %}<div class="field" style="margin:0"><label for="pw">Your password</label><input type="password" id="pw" name="password" autocomplete="current-password"></div>{% endif %}
+    <div class="field" style="margin:0"><label for="cf">Type DELETE to confirm</label><input type="text" id="cf" name="confirm" autocomplete="off"></div>
+    <button class="btn btn-danger" type="submit">Delete my account</button></form>{% endif %}</div>
+{% endblock %}

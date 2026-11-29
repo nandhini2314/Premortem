@@ -37,3 +37,14 @@ htmlcov/
 *.npy
 .cache/
 hf_cache/
+
+# Documentation: not pushed
+DEPLOYMENT.md
+P2-A3_First_Draft.md
+WHATS_NEW.md
+
+
+# Local leftovers
+_to_delete/
+db.sqlite3.bak_*
+db.sqlite3-journal
