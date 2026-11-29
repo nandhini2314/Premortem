@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}Team · {{ plan.name }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard' %}">Dashboard</a> {% icon "chevron" 14 %} {% if is_owner %}<a href="{% url 'plan_overview' plan.pk %}">{{ plan.name|truncatechars:34 }}</a>{% else %}<b>{{ plan.name|truncatechars:34 }}</b>{% endif %} {% icon "chevron" 14 %} Team{% endblock %}
+{% block content %}
+{% if is_owner %}
+  {% include "teams/_owner_head.html" %}
+{% else %}
+  <div class="page-head"><div><h1>{{ plan.name }}</h1><p>You were invited by <b>{{ plan.owner.get_full_name|default:plan.owner.username }}</b> to add risks to this pre-mortem.</p></div></div>
+{% endif %}
+
+<div class="phase">
+  <div class="p {% if not session.revealed %}on{% endif %}"><span class="n">1</span><div><b>Private risks</b><div class="small muted">Everyone adds worries alone</div></div></div>
+  <div class="p {% if session.revealed %}on{% else %}locked{% endif %}"><span class="n">{% if session.revealed %}2{% else %}{% icon "lock" 14 %}{% endif %}</span><div><b>Revealed together</b><div class="small muted">{% if session.revealed %}Merged duplicates below{% else %}Unlocks when all have submitted{% endif %}</div></div></div>
+</div>
+
+<div class="grid cols-2-1">
+<div class="stack">
+  {% if not session.revealed %}
+  <div class="card">
+    <div class="card-head"><h2>{% icon "lock" %} Your private risks</h2><span class="private-tag">{% icon "lock" 11 %} private</span></div>
+    {% if me.submitted %}
+      <div class="msg success">{% icon "check" 18 %} You submitted {{ mine|length }} risk{{ mine|length|pluralize }}. They stay hidden until the reveal.</div>
+      {% for r in mine %}<div class="mine"><span class="grow">{{ r.text }}</span></div>{% endfor %}
+      <form method="post" action="{% url 'team_submit' plan.pk %}" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="undo" value="1"><button class="btn btn-sm">{% icon "edit" 14 %} Edit my risks</button></form>
+    {% else %}
+      <p class="small muted">What could make “{{ plan.name }}” fail? Write what you honestly worry about, one risk per line. Nobody else can see these yet.</p>
+      {% for r in mine %}<div class="mine"><span class="grow">{{ r.text }}</span>
+        <form method="post" action="{% url 'team_remove' plan.pk r.pk %}">{% csrf_token %}<button class="btn-link" aria-label="Remove">{% icon "x" 15 %}</button></form></div>{% endfor %}
+      {% if can_add %}<form method="post" action="{% url 'team_add' plan.pk %}" class="row" style="margin-top:10px;flex-wrap:nowrap">{% csrf_token %}
+        <input type="text" name="text" maxlength="200" placeholder="Add a risk you worry about…" aria-label="New risk" required style="flex:1"><button class="btn">{% icon "plus" 15 %} Add</button></form>
+      {% else %}<p class="small muted">You reached the limit of {{ limit }} risks.</p>{% endif %}
+      <form method="post" action="{% url 'team_submit' plan.pk %}" style="margin-top:18px">{% csrf_token %}<button class="btn btn-primary" {% if not mine %}disabled{% endif %}>{% icon "send" 16 %} Submit my risks</button></form>
+    {% endif %}
+  </div>
+  <div class="locked-box"><div style="margin-bottom:8px">{% icon "lock" 28 %}</div><b>Phase 2 is locked</b><div class="small" style="margin-top:4px">Everyone’s risks appear here after the reveal, merged where they overlap.</div></div>
+  {% else %}
+  <div class="card"><div class="card-head"><h2>{% icon "layers" %} Revealed risks ({{ groups|length }})</h2><span class="muted xs">{{ n_included }} selected for the Quantifier</span></div>
+    {% for g in groups %}
+    <div class="group-card {% if not g.group.include %}off{% endif %}">
+      <div class="row between"><div><b>{{ g.group.title }}</b> {% if g.group.merged and g.count > 1 %}<span class="raised">×{{ g.count }} raised</span>{% elif g.count > 1 %}<span class="chip warn">kept separate</span>{% else %}<span class="muted small">×1 raised</span>{% endif %}</div>
+        <span class="avatars">{% for u in g.authors %}<span class="avatar sm" title="{{ u.get_full_name|default:u.username }}">{{ u|initials }}</span>{% endfor %}</span></div>
+      {% if g.count > 1 %}<div class="small muted" style="margin-top:6px">{% for e in g.entries %}“{{ e.text }}” — {{ e.author.first_name|default:e.author.username }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+      {% if is_owner %}<div class="row" style="margin-top:10px;gap:6px">
+        {% if g.count > 1 %}<span class="small muted">Merged duplicate?</span>
+        <form method="post" action="{% url 'team_group' plan.pk g.group.pk %}">{% csrf_token %}<input type="hidden" name="merge" value="yes"><button class="btn btn-sm {% if g.group.merged %}btn-primary{% endif %}">{% icon "merge" 13 %} Yes</button></form>
+        <form method="post" action="{% url 'team_group' plan.pk g.group.pk %}">{% csrf_token %}<input type="hidden" name="merge" value="no"><button class="btn btn-sm {% if not g.group.merged %}btn-primary{% endif %}">{% icon "split" 13 %} No</button></form>{% endif %}
+        <form method="post" action="{% url 'team_group' plan.pk g.group.pk %}" style="margin-left:auto">{% csrf_token %}<input type="hidden" name="include" value="{% if g.group.include %}no{% else %}yes{% endif %}"><button class="btn btn-sm btn-ghost">{% if g.group.include %}{% icon "x" 13 %} Leave out{% else %}{% icon "plus" 13 %} Include{% endif %}</button></form></div>{% endif %}
+    </div>{% endfor %}
+  </div>
+  {% if is_owner %}
+  <div class="card"><div class="row between"><div><b>Next: score them</b><div class="small muted">{% if has_run %}Runs the pipeline again; the Quantifier scores these risks alongside the agents’ own.{% else %}Run the agents first (finish the intake), then send the team’s risks.{% endif %}</div></div>
+    <div class="row"><form method="post" action="{% url 'team_send' plan.pk %}" class="run-form">{% csrf_token %}<button class="btn btn-primary" type="submit" {% if not n_included %}disabled{% endif %}>{% icon "scale" 16 %} Send to Quantifier</button></form>
+      <a class="btn" href="{% url 'plan_report' plan.pk %}">{% icon "printer" 16 %} Export report</a></div></div></div>
+  {% endif %}
+  {% endif %}
+</div>
+
+<aside class="stack">
+  <div class="card"><div class="card-head"><h2>{% icon "users" %} Teammates</h2><span class="muted xs">{{ rows|length }}</span></div>
+    {% for r in rows %}<div class="mate"><span class="avatar {% if not r.submitted %}gray{% endif %}">{{ r.user|initials }}</span>
+      <div class="grow"><b class="small">{{ r.user.get_full_name|default:r.user.username }}{% if r.user.pk == user.pk %} (you){% endif %}</b><div class="xs muted">{% if r.is_owner %}Owner{% else %}Teammate{% endif %}{% if session.revealed %} · {{ r.count }} risk{{ r.count|pluralize }}{% endif %}</div></div>
+      {% if session.revealed %}{% if r.count %}<span class="chip ok">{% icon "check" 12 %} Submitted</span>{% else %}<span class="chip">No risks added</span>{% endif %}{% elif r.submitted %}<span class="chip ok">{% icon "check" 12 %} Submitted</span>{% elif r.user.pk == user.pk %}<span class="chip warn">Draft</span>{% else %}<span class="chip">Pending</span>{% endif %}
+      {% if is_owner and not r.is_owner and not session.revealed %}<form method="post" action="{% url 'team_remove_member' plan.pk r.member.pk %}" data-confirm="Remove {{ r.user.username }} and their private risks?" data-confirm-label="Remove">{% csrf_token %}<button class="btn-link" aria-label="Remove teammate">{% icon "x" 14 %}</button></form>{% endif %}
+    </div>{% endfor %}
+    {% if is_owner and not session.revealed %}
+    <form method="post" action="{% url 'team_invite' plan.pk %}" class="row" style="margin-top:14px;flex-wrap:nowrap">{% csrf_token %}<input type="text" name="who" placeholder="Username or e-mail" aria-label="Teammate username or e-mail" style="flex:1"><button class="btn">{% icon "user-plus" 15 %} Add</button></form>
+    <p class="help">They need an account first. They will see this plan’s team page only.</p>{% endif %}
+  </div>
+  {% if is_owner and not session.revealed %}
+  <div class="card"><div class="card-head"><h2>{% icon "eye" %} Reveal</h2></div>
+    <p class="small muted">{% if all_submitted %}Everyone has submitted.{% else %}Waiting for {{ n_pending }} teammate{{ n_pending|pluralize }}.{% endif %}</p>
+    <form method="post" action="{% url 'team_reveal' plan.pk %}" class="stack">{% csrf_token %}
+      <button class="btn btn-primary btn-block" {% if not all_submitted %}disabled{% endif %}>{% icon "eye" 16 %} Reveal all</button></form>
+    {% if not all_submitted %}
+    <div class="row" style="margin-top:10px"><form method="post" action="{% url 'team_remind' plan.pk %}">{% csrf_token %}<button class="btn btn-sm">{% icon "bell" 14 %} Remind pending</button></form>
+      <form method="post" action="{% url 'team_reveal' plan.pk %}" data-confirm="Reveal now without waiting for everyone? Teammates who have not submitted will not be included." data-confirm-label="Reveal anyway">{% csrf_token %}<input type="hidden" name="override" value="1"><button class="btn btn-sm btn-danger">Owner override</button></form></div>
+    <p class="help">Reveal is disabled until everyone submits. As the owner you can override it.</p>{% endif %}
+  </div>
+  {% elif is_owner %}
+  <div class="card"><form method="post" action="{% url 'team_new_round' plan.pk %}" data-confirm="Start a new round? Everyone’s private risks and the merged list are cleared." data-confirm-label="Start new round">{% csrf_token %}<button class="btn btn-block">{% icon "refresh" 15 %} Start a new round</button></form></div>
+  {% endif %}
+</aside>
+</div>
+{% endblock %}

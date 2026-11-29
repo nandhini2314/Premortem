@@ -1,40 +1,43 @@
 {% extends "plan_base.html" %}
+{% load ui_tags %}
 {% block plan_content %}
-{% if not has_risks %}<div class="card empty"><p>Run the agents to get suggested mitigations.</p></div>{% else %}
-<div class="card" style="margin-bottom:16px"><div class="grid grid-2" style="gap:30px">
-  <div><h2>Residual risk</h2>
-    <div class="bar-row"><span>Before</span><div class="bar risk"><span style="width:{{ pct_total }}%"></span></div><b>{{ total }}</b></div>
-    <div class="bar-row"><span>After</span><div class="bar resid"><span style="width:{{ pct_residual }}%"></span></div><b>{{ residual }}</b></div>
-    <p class="muted small" style="margin:6px 0 0">Each finished action removes 25% of its risk's score, each in-progress action 10% (max 75% per risk).</p></div>
-  <div><h2>Progress: {{ done }} of {{ n_items }} done</h2><div class="bar"><span style="width:{{ pct_done }}%"></span></div></div></div></div>
+{% if not has_risks %}<div class="card empty" style="margin-top:20px"><div class="art">{% icon "tasks" 30 %}</div><h2>No mitigations yet</h2><p>Run the agents to get suggested actions.</p></div>{% else %}
+<div class="card" style="margin:20px 0 16px"><div class="grid cols-2" style="gap:36px">
+  <div><div class="card-head" style="margin-bottom:6px"><h2>{% icon "trend-down" %} Residual risk</h2></div>
+    <div class="bar-row"><span>Before</span><div class="bar risk" id="bar-total"><span style="width:{{ pct_total }}%"></span></div><b id="n-total">{{ total }}</b></div>
+    <div class="bar-row"><span>After</span><div class="bar resid" id="bar-resid"><span style="width:{{ pct_residual }}%"></span></div><b id="n-resid">{{ residual }}</b></div>
+    <p class="muted xs" style="margin:6px 0 0">Each finished action removes 25% of its risk’s score, each in-progress action 10% (max 75% per risk).</p></div>
+  <div><div class="card-head" style="margin-bottom:6px"><h2>{% icon "tasks" %} Progress: <span id="n-done">{{ done }}</span> of <span id="n-items">{{ n_items }}</span> done</h2></div><div class="bar big-bar" id="bar-done"><span style="width:{{ pct_done }}%"></span></div>
+    <p class="muted xs" style="margin:0">Drag cards between columns, or use the status menu on each card.</p></div></div></div>
 
-<div class="board">
+<div class="board" id="board">
 {% for col in columns %}
-  <div class="col"><h3>{{ col.label }} <span class="chip">{{ col.items|length }}</span></h3>
+  <div class="col" data-status="{{ col.key }}"><div class="col-head"><span class="dotc"></span>{{ col.label }} <span class="chip count">{{ col.items|length }}</span></div>
   {% for m in col.items %}
-    <div class="task {% if m.is_overdue %}overdue{% endif %}">
-      <div style="font-weight:600">{{ m.title }}</div>
-      <div class="meta"><a class="chip brand" href="{% url 'risk_list' plan.pk %}?focus={{ m.risk.code }}#{{ m.risk.code }}">{{ m.risk.code }}</a>
+    <div class="task {% if m.is_overdue %}overdue{% endif %}" draggable="true" data-id="{{ m.pk }}" data-url="{% url 'mitigation_status' plan.pk m.pk %}">
+      <span class="grip">{% icon "grip" 16 %}</span>
+      <div class="t-title">{{ m.title }}</div>
+      <div class="meta"><a class="chip code" href="{% url 'risk_list' plan.pk %}?focus={{ m.risk.code }}#{{ m.risk.code }}">{{ m.risk.code }}</a>
         {% if m.revised %}<span class="chip" title="Revised after the Skeptic's critique">revised</span>{% endif %}{% if m.source == 'user' %}<span class="chip">yours</span>{% endif %}
-        <span>{{ m.owner|default:"Unassigned" }}</span><span {% if m.is_overdue %}style="color:var(--high);font-weight:700"{% endif %}>{% if m.due_date %}Due {{ m.due_date|date:"M j" }}{% if m.is_overdue %} · overdue{% endif %}{% else %}No date{% endif %}</span></div>
+        <span>{% icon "users" 12 %} {{ m.owner|default:"Unassigned" }}</span><span {% if m.is_overdue %}style="color:var(--high);font-weight:700"{% endif %}>{% icon "calendar" 12 %} {% if m.due_date %}{{ m.due_date|date:"M j" }}{% if m.is_overdue %} · overdue{% endif %}{% else %}No date{% endif %}</span></div>
       {% if m.critique %}<div class="critique"><b>Skeptic:</b> {{ m.critique }}</div>{% endif %}
-      <div class="actions" style="margin-top:10px">
-        <form method="post" action="{% url 'mitigation_status' plan.pk m.pk %}" class="actions">{% csrf_token %}
-          <select name="status" class="mini" aria-label="Status" onchange="this.form.submit()">{% for v, l in status_choices %}<option value="{{ v }}" {% if m.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><noscript><button class="btn btn-sm">Save</button></noscript></form>
-        <details><summary>Edit</summary><form method="post" action="{% url 'mitigation_details' plan.pk m.pk %}" style="margin-top:6px">{% csrf_token %}
-          <input type="text" name="owner" value="{{ m.owner }}" placeholder="Owner" aria-label="Owner" style="margin-bottom:6px"><input type="date" name="due_date" value="{{ m.due_date|date:'Y-m-d' }}" aria-label="Due date" style="margin-bottom:6px"><button class="btn btn-sm btn-primary">Save</button></form></details>
-        <form method="post" action="{% url 'mitigation_delete' plan.pk m.pk %}" onsubmit="return confirm('Remove this task?')">{% csrf_token %}<button class="btn-link small" title="Remove">✕</button></form>
+      <div class="task-actions">
+        <select name="status" class="mini" aria-label="Status">{% for v, l in status_choices %}<option value="{{ v }}" {% if m.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        <details style="margin-left:auto"><summary class="btn-link small">{% icon "edit" 13 %} Edit</summary><form method="post" action="{% url 'mitigation_details' plan.pk m.pk %}" style="margin-top:8px" class="stack">{% csrf_token %}
+          <input type="text" name="owner" value="{{ m.owner }}" placeholder="Owner" aria-label="Owner"><input type="date" name="due_date" value="{{ m.due_date|date:'Y-m-d' }}" aria-label="Due date"><button class="btn btn-sm btn-primary">Save</button></form></details>
+        <form method="post" action="{% url 'mitigation_delete' plan.pk m.pk %}" data-confirm="Remove this task?" data-confirm-label="Remove">{% csrf_token %}<button class="btn-link small" title="Remove" aria-label="Remove task">{% icon "x" 14 %}</button></form>
       </div></div>
-  {% empty %}<p class="muted small" style="padding:0 4px">Nothing here.</p>{% endfor %}</div>
+  {% endfor %}
+  <p class="muted small empty-col {% if col.items %}hide{% endif %}" style="padding:6px 6px;margin:0">Nothing here. Drop a card to move it.</p></div>
 {% endfor %}
 </div>
 
-<div class="grid grid-2" style="margin-top:18px">
-  <div class="card"><h2>Early-warning signals</h2>
-    {% for s in signals %}<div class="signal"><div><span class="chip {% if s.triggered %}warn{% else %}ok{% endif %}">{% if s.triggered %}TRIGGERED{% else %}Not triggered{% endif %}</span> {{ s.description }} <span class="muted small">({{ s.risk.code }})</span></div>
+<div class="grid cols-2" style="margin-top:18px">
+  <div class="card"><div class="card-head"><h2>{% icon "bell" %} Early-warning signals</h2><span class="muted xs">Watch for these</span></div>
+    {% for s in signals %}<div class="signal {% if s.triggered %}on{% endif %}"><div><span class="chip {% if s.triggered %}bad{% else %}ok{% endif %}">{% if s.triggered %}{% icon "alert" 12 %} TRIGGERED{% else %}Not triggered{% endif %}</span> <span class="small">{{ s.description }}</span> <span class="chip code" style="padding:0 6px">{{ s.risk.code }}</span></div>
       <form method="post" action="{% url 'signal_toggle' plan.pk s.pk %}">{% csrf_token %}<button class="btn btn-sm">{% if s.triggered %}Clear{% else %}Mark triggered{% endif %}</button></form></div>
-    {% empty %}<p class="muted small">No signals yet.</p>{% endfor %}</div>
-  <div class="card"><h2>+ Add task</h2>
+    {% empty %}<p class="muted small" style="margin:0">No signals yet.</p>{% endfor %}</div>
+  <div class="card"><div class="card-head"><h2>{% icon "plus" %} Add task</h2></div>
     <form method="post" action="{% url 'mitigation_add' plan.pk %}">{% csrf_token %}
       {% for field in form %}{% include "partials/field.html" with field=field %}{% endfor %}
       <button class="btn btn-primary">Add task</button></form></div>

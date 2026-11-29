@@ -25,10 +25,13 @@ CSRF_COOKIE_SECURE = HTTPS_ONLY
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = env("OAUTH_PROTOCOL", default="https")  # noqa: F405
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# WhiteNoise serves the collected static files straight from Django (no separate web server needed).
+MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")  # noqa: F405
+
 # Hashed static file names let browsers cache assets safely. Requires `collectstatic` to have run.
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
 # With HTTPS_ONLY=True: redirect http -> https and tell browsers to stick to https (1 hour to start; raise once stable).

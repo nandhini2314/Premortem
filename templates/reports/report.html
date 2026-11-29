@@ -1,0 +1,64 @@
+{% extends "plan_base.html" %}
+{% load static ui_tags %}
+{% block plan_content %}
+<div class="report-bar no-print" style="margin-top:20px">
+  <button class="btn btn-primary" type="button" onclick="window.print()">{% icon "printer" 16 %} Print / Save as PDF</button>
+  <a class="btn" href="{% url 'plan_report_md' plan.pk %}">{% icon "download" 16 %} Markdown</a>
+  <a class="btn" href="{% url 'risk_export' plan.pk %}">{% icon "download" 16 %} Risk register CSV</a>
+  <span class="muted small">In the print dialog choose “Save as PDF” as the destination.</span>
+</div>
+<article class="report">
+  <img class="report-logo" src="{% static 'img/logo.png' %}?v={{ ASSET_V }}" alt="PreMortem" width="211" height="54">
+  <div class="kicker">Pre-mortem report</div>
+  <h1>{{ plan.name }}</h1>
+  <p style="color:#5d6483;margin:6px 0 0">{{ plan.get_template_display }} · generated {{ generated|date:"F j, Y" }} · PreMortem{% if run %} · run #{{ run.number }} ({{ run.get_mode_display }}){% endif %}</p>
+
+  {% if not run %}
+    <h2>Not analysed yet</h2><p>Run the agents to generate the failure story, register and mitigations for this plan.</p>
+  {% else %}
+  <div class="kpis">
+    <div class="kpi"><b>{{ summary.count }}</b><span>Risks found</span></div>
+    <div class="kpi"><b>{{ summary.high }}</b><span>High severity</span></div>
+    <div class="kpi"><b>{{ summary.total }} → {{ summary.residual }}</b><span>Total → residual risk</span></div>
+    <div class="kpi"><b>{{ summary.health }}/100</b><span>Plan health ({{ summary.health|health_word }})</span></div>
+  </div>
+
+  <h2>The plan</h2>
+  <table><tbody>
+    <tr><th style="width:150px">Goal</th><td>{{ plan.goal|default:"—" }}</td></tr>
+    <tr><th>Target date</th><td>{{ plan.launch_date|date:"F j, Y"|default:"—" }}</td></tr>
+    <tr><th>Budget</th><td>{% if plan.budget is not None %}${{ plan.budget|floatformat:"0g" }}{% else %}n/a{% endif %}</td></tr>
+    <tr><th>Team size</th><td>{{ plan.team_size }}</td></tr>
+    <tr><th>Constraints</th><td>{{ plan.constraints|default:"None" }}</td></tr>
+  </tbody></table>
+
+  <h2>Failure story</h2>
+  <div class="story">{{ run.failure_story }}</div>
+
+  <h2>Risk heatmap</h2>
+  <table class="hm-print"><tbody>
+    {% for row in grid %}<tr><th style="text-align:right;font-size:.72rem">L{{ row.l }}</th>{% for c in row.cells %}<td class="{{ c.sev }}">{% for code in c.codes %}{{ code }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+    <tr><th></th>{% for i in "12345" %}<th style="text-align:center;font-size:.72rem">I{{ i }}</th>{% endfor %}</tr>
+  </tbody></table>
+  <p style="font-size:.76rem;color:#5d6483;margin:6px 0 0">Rows: likelihood (5 at top). Columns: impact. Green = low (1–8), amber = medium (9–15), red = high (16–25).</p>
+
+  <h2>Risk register</h2>
+  <table><thead><tr><th>#</th><th>Risk</th><th>Category</th><th>L</th><th>I</th><th>Score</th><th>Residual</th><th>Status</th></tr></thead><tbody>
+    {% for r in risks %}<tr><td><b>{{ r.code }}</b></td><td>{{ r.title }}{% if r.reasoning %}<div style="color:#5d6483;font-size:.76rem">{{ r.reasoning }}</div>{% endif %}</td><td>{{ r.category }}</td><td>{{ r.likelihood }}</td><td>{{ r.impact }}</td><td><b>{{ r.score }}</b> {{ r.severity }}</td><td>{{ r.residual }}</td><td>{{ r.get_status_display }}</td></tr>{% endfor %}</tbody></table>
+
+  <h2>Mitigations ({{ done }} of {{ tasks|length }} done)</h2>
+  <table><thead><tr><th>Risk</th><th>Action</th><th>Owner</th><th>Due</th><th>Status</th></tr></thead><tbody>
+    {% for m in tasks %}<tr><td><b>{{ m.risk.code }}</b></td><td>{{ m.title }}{% if m.critique %}<div style="color:#92400e;font-size:.76rem">Skeptic: {{ m.critique }}</div>{% endif %}</td><td>{{ m.owner|default:"—" }}</td><td>{{ m.due_date|date:"M j"|default:"—" }}</td><td>{{ m.get_status_display }}</td></tr>{% empty %}<tr><td colspan="5">No actions yet.</td></tr>{% endfor %}</tbody></table>
+
+  <h2>Early-warning signals</h2>
+  <table><thead><tr><th>Risk</th><th>Watch for</th><th>State</th></tr></thead><tbody>
+    {% for s in signals %}<tr><td><b>{{ s.risk.code }}</b></td><td>{{ s.description }}</td><td>{% if s.triggered %}<b>TRIGGERED</b>{% else %}Not triggered{% endif %}</td></tr>{% empty %}<tr><td colspan="3">No signals defined.</td></tr>{% endfor %}</tbody></table>
+
+  {% if runs|length > 1 %}<h2>Run history</h2>
+  <table><thead><tr><th>Run</th><th>Date</th><th>Risks</th><th>Total</th><th>Residual</th></tr></thead><tbody>
+    {% for r in runs %}<tr><td>#{{ r.number }}</td><td>{{ r.started_at|date:"M j, Y" }}</td><td>{{ r.risk_count }}</td><td>{{ r.total_score }}</td><td>{{ r.residual_score }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% endif %}
+
+  <div class="foot">PreMortem is decision support, not a guarantee. AI-generated risks are suggestions that the plan owner can edit or reject. Scores are likelihood × impact (1–25); residual risk assumes each finished action removes 25% of a risk’s score and each in-progress action 10%, capped at 75%.</div>
+</article>
+{% endblock %}

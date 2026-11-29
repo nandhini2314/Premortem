@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from plans.access import api_login_required, get_owned_plan
+from plans.access import api_login_required, get_owned_plan, wants_json
 
 from . import exports
 from .forms import RiskCreateForm, RiskScoreForm
@@ -16,6 +16,7 @@ from .selectors import current_risks, sync_run_snapshot
 SORTS = {"score": lambda r: -r.score, "code": lambda r: int(r.code[1:] or 0), "category": lambda r: r.category,
          "likelihood": lambda r: -r.likelihood, "impact": lambda r: -r.impact, "status": lambda r: r.status}
 PAGE_SIZE = 8
+COLUMNS = [("code", "#"), ("", "Risk"), ("category", "Category"), ("likelihood", "L"), ("impact", "I"), ("score", "Score"), ("", "Agent"), ("status", "Status")]
 
 
 def filtered_risks(plan, params):
@@ -53,7 +54,11 @@ def risk_list(request, plan_id):
         r.residual = residual_score_for(r)
     params = request.GET.copy()
     params.pop("page", None)
+    nosort = request.GET.copy()
+    for k in ("page", "sort"):
+        nosort.pop(k, None)
     return render(request, "risks/risk_list.html", {
+        "cols": COLUMNS, "sort": request.GET.get("sort", "score"), "qs_nosort": nosort.urlencode(),
         "plan": plan, "risks": shown, "total_count": len(all_risks), "filtered_count": len(risks),
         "categories": sorted({r.category for r in all_risks}), "page": page, "pages": pages,
         "has_prev": page > 1, "has_next": page < pages, "qs": params.urlencode(),
@@ -73,8 +78,14 @@ def risk_update(request, plan_id, risk_id):
         risk.user_edited = True
         risk.save()
         sync_run_snapshot(plan)
+        if wants_json(request):
+            return JsonResponse({"ok": True, "code": risk.code, "score": risk.score, "severity": risk.severity,
+                                 "likelihood": risk.likelihood, "impact": risk.impact, "status": risk.status,
+                                 "status_label": risk.get_status_display(), "residual": residual_score_for(risk)})
         messages.success(request, f"{risk.code} updated: score is now {risk.score} ({risk.severity}).")
     else:
+        if wants_json(request):
+            return JsonResponse({"ok": False, "error": "; ".join(e for errs in form.errors.values() for e in errs)}, status=400)
         messages.error(request, "Could not update: " + "; ".join(e for errs in form.errors.values() for e in errs))
     nxt = request.POST.get("next", "")
     if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):

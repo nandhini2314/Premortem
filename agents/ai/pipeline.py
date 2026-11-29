@@ -52,6 +52,49 @@ def build_context(plan: Plan) -> dict:
 
 
 # --------------------------------------------------------------------------- helpers
+CATEGORY_KEYWORDS = [
+    ("Legal", ("permit", "licen", "legal", "insurance", "compliance", "regulat", "contract", "liabil")),
+    ("Budget", ("budget", "cost", "price", "money", "fund", "cash", "overrun", "expens", "refund")),
+    ("People", ("quit", "volunteer", "staff", "hire", "team", "burn", "sick", "no-show", "turnover", "cook")),
+    ("Schedule", ("late", "delay", "deadline", "schedul", "timeline", "double-book", "overrun")),
+    ("Market", ("sales", "customer", "demand", "rsvp", "audience", "turnout", "competitor", "marketing")),
+    ("Weather", ("weather", "rain", "storm", "snow", "heat")),
+    ("Operations", ("vendor", "supplier", "equipment", "break", "logistic", "venue", "power", "supply")),
+    ("Technical", ("bug", "server", "outage", "security", "data", "integration", "deploy", "api")),
+]
+
+
+def guess_category(text: str) -> str:
+    low = text.lower()
+    for name, words in CATEGORY_KEYWORDS:
+        if any(w in low for w in words):
+            return name
+    return "General"
+
+
+def team_concerns(plan: Plan) -> list[dict]:
+    """Revealed team concerns marked for inclusion, shaped like the Skeptic's/Specialist's candidates."""
+    from teams.models import TeamRiskGroup  # local import: teams depends on this package's helpers
+
+    def item(title, n):
+        return {
+            "title": guardrails.clean_text(title, 200), "category": guess_category(title),
+            "reasoning": f"Raised independently by {n} teammate{'s' if n != 1 else ''} in team mode.",
+            "agent": "team",
+            # starting scores for the offline Quantifier: concerns several people raised alone are more likely
+            "_meta": {"l": min(5, 2 + n), "i": 3,
+                      "reason": f"Raised independently by {n} teammate{'s' if n != 1 else ''} in team mode, so it is taken seriously."},
+        }
+
+    items = []
+    for g in TeamRiskGroup.objects.filter(plan=plan, include=True).prefetch_related("entries"):
+        if g.merged:
+            items.append(item(g.title, g.entries.count()))
+        else:  # the owner said these are different risks: each entry stands alone
+            items.extend(item(e.text, 1) for e in g.entries.all())
+    return items
+
+
 def _similar(a: str, b: str) -> bool:
     a, b = a.lower().strip(), b.lower().strip()
     if SequenceMatcher(None, a, b).ratio() >= DUPLICATE_THRESHOLD:
@@ -219,12 +262,20 @@ def _strip_meta(obj):
     return obj
 
 
-def run_pipeline(plan: Plan, tone: str = "realistic", allow_llm: bool = True):
-    """Execute the whole pipeline and persist the results. Returns the AgentRun."""
+def start_run(plan: Plan, tone: str = "realistic", allow_llm: bool = True):
+    """Create the AgentRun row (status "running") so a page can show progress before the work finishes."""
     number = (plan.runs.order_by("-number").values_list("number", flat=True).first() or 0) + 1
-    run = plan.runs.create(
+    return plan.runs.create(
         number=number, tone=tone, model_name=", ".join(describe_backends()) if (allow_llm and available_backends()) else "rules-v1"
     )
+
+
+def run_pipeline(plan: Plan, tone: str = "realistic", allow_llm: bool = True, run=None):
+    """Execute the whole pipeline and persist the results. Returns the AgentRun.
+
+    Pass a run made by start_run() to execute it (used by the background thread); otherwise one is created here.
+    """
+    run = run or start_run(plan, tone, allow_llm)
     runner = Runner(plan, tone, allow_llm)
     runner.run = run
     try:
@@ -257,8 +308,26 @@ def _execute(r: Runner, plan: Plan, run, tone):
     merged += [{**c, "agent": "specialist"} for c in sp["risks"]]
     before = len(merged)
     merged = dedupe(merged)
-    r.log("orchestrator", f"Merged {before} candidate risks into {len(merged)} (removed {before - len(merged)} duplicates).",
-          {"before": before, "after": len(merged)}, "offline")
+    agent_count = len(merged)
+    # Concerns the team raised privately and then revealed together (teams app). The owner already decided in team
+    # mode which entries are duplicates of each other, so they are not de-duplicated again here. A concern an agent
+    # already found is not added twice: that agent risk is annotated instead, and the Orchestrator says so.
+    team_items = team_concerns(plan)
+    folded = 0
+    for t in team_items:
+        twin = next((m for m in merged[:agent_count] if _similar(m["title"], t["title"])), None)
+        if twin:
+            folded += 1
+            twin["reasoning"] = (twin.get("reasoning", "") + " Also raised by the team.").strip()
+            if twin.get("_meta"):
+                twin["_meta"] = {**twin["_meta"], "reason": twin["_meta"].get("reason", "") + " Also raised by the team."}
+        else:
+            merged.append(t)
+    added = len(team_items) - folded
+    message = f"Merged {before} candidate risks into {agent_count} (removed {before - agent_count} duplicates)."
+    if team_items:
+        message += f" Added {added} team concern(s); {folded} already covered by agent risks."
+    r.log("orchestrator", message, {"before": before, "after": len(merged), "team_added": added, "team_folded": folded}, "offline")
 
     numbered = "\n".join(f"{n}. [{m['category']}] {m['title']}" for n, m in enumerate(merged, start=1))
     qt = r.step(

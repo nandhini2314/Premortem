@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+{% block title %}Running agents · {{ plan.name }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard' %}">Dashboard</a> {% icon "chevron" 14 %} <a href="{% url 'plan_overview' plan.pk %}">{{ plan.name|truncatechars:34 }}</a> {% icon "chevron" 14 %} <b>Run #{{ run.number }}</b>{% endblock %}
+{% block content %}
+<div class="run-wrap" id="run-progress" data-status="{% url 'run_status' plan.pk run.number %}" data-next="{% url 'plan_story' plan.pk %}" data-retry="{% url 'plan_overview' plan.pk %}">
+  <div class="card run-card">
+    <div class="row" style="gap:14px"><span class="a-av a-orchestrator" style="border:none">{% icon "zap" 18 %}</span>
+      <div><h1 id="run-title" style="font-size:1.35rem">The agents are imagining how it fails…</h1><p class="muted" id="run-sub" style="margin:2px 0 0">Run #{{ run.number }} for {{ plan.name }}. You can leave this page; the run continues in the background.</p></div></div>
+    <div class="bar big-bar" id="run-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ data.percent }}%"></span></div>
+    <div class="row between small muted" style="margin-bottom:10px"><span>Pipeline</span><span id="run-pct">{{ data.percent }}%</span></div>
+    <div id="stage-list" aria-live="polite">{% for s in data.stages %}<div class="run-stage {{ s.state }}"><span class="st">{% icon "clock" 16 %}</span><div><b>{{ s.label }}</b><small>{{ s.blurb }}</small></div></div>{% endfor %}</div>
+    <noscript><div class="msg info" style="margin-top:14px">JavaScript is off. Reload this page in a moment, or <a href="{% url 'plan_overview' plan.pk %}">go back to the plan</a>.</div></noscript>
+  </div>
+</div>
+{% endblock %}

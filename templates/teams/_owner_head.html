@@ -1,0 +1,8 @@
+{% load ui_tags %}
+{% with run=plan.latest_run %}
+<div class="plan-head">
+  <div class="plan-hero"><span class="t-ico {{ plan.template }}" style="width:52px;height:52px;border-radius:14px">{% icon "users" 24 %}</span>
+    <div class="title"><h1>{{ plan.name }}</h1><div class="meta"><span class="chip brand">{{ plan.get_template_display }}</span><span class="chip">Team mode</span></div></div></div>
+  {% plan_tabs plan "team" %}
+</div>
+{% endwith %}

@@ -1,46 +1,55 @@
 {% extends "plan_base.html" %}
+{% load ui_tags %}
 {% block plan_content %}
-{% if not total_count %}<div class="card empty"><h2>No risks yet</h2><p>Run the agents first.</p><a class="btn btn-primary" href="{% url 'plan_intake' plan.pk %}?step=4">Go to intake review</a></div>
+{% if not total_count %}<div class="card empty" style="margin-top:20px"><div class="art">{% icon "list" 30 %}</div><h2>No risks yet</h2><p>Run the agents to fill the register.</p><a class="btn btn-primary" href="{% url 'plan_intake' plan.pk %}?step=4">Go to intake review</a></div>
 {% else %}
-<form method="get" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-  <div style="flex:2;min-width:180px"><label for="q">Search</label><input id="q" type="text" name="q" value="{{ f.q }}" placeholder="Search risks…"></div>
-  <div><label for="cat">Category</label><select id="cat" name="category"><option value="">All</option>{% for c in categories %}<option {% if f.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
-  <div><label for="sev">Severity</label><select id="sev" name="severity"><option value="">All</option><option value="HIGH" {% if f.severity == 'HIGH' %}selected{% endif %}>High</option><option value="MED" {% if f.severity == 'MED' %}selected{% endif %}>Medium</option><option value="LOW" {% if f.severity == 'LOW' %}selected{% endif %}>Low</option></select></div>
-  <div><label for="sort">Sort</label><select id="sort" name="sort"><option value="score" {% if f.sort == 'score' or not f.sort %}selected{% endif %}>Score</option><option value="code" {% if f.sort == 'code' %}selected{% endif %}>ID</option><option value="category" {% if f.sort == 'category' %}selected{% endif %}>Category</option><option value="likelihood" {% if f.sort == 'likelihood' %}selected{% endif %}>Likelihood</option><option value="impact" {% if f.sort == 'impact' %}selected{% endif %}>Impact</option></select></div>
-  <button class="btn btn-primary">Filter</button><a class="btn" href="{% url 'risk_list' plan.pk %}">Reset</a>
-  <a class="btn" href="{% url 'api_risks' plan.pk %}?{{ qs }}" title="JSON API with the same filters">JSON</a><a class="btn" href="{% url 'risk_export' plan.pk %}?{{ qs }}" title="Download as CSV">CSV</a>
+<form method="get" id="filters" class="toolbar" style="margin-top:20px" role="search">
+  <div class="search-box">{% icon "search" 16 %}<input type="search" name="q" value="{{ f.q }}" placeholder="Search risks…  ( / )" data-search aria-label="Search risks"></div>
+  <select name="category" aria-label="Category" data-autosubmit><option value="">All categories</option>{% for c in categories %}<option {% if f.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <select name="severity" aria-label="Severity" data-autosubmit><option value="">All severities</option><option value="HIGH" {% if f.severity == 'HIGH' %}selected{% endif %}>High</option><option value="MED" {% if f.severity == 'MED' %}selected{% endif %}>Medium</option><option value="LOW" {% if f.severity == 'LOW' %}selected{% endif %}>Low</option></select>
+  <input type="hidden" name="sort" value="{{ f.sort|default:'score' }}">
+  {% if f.cell %}<input type="hidden" name="cell" value="{{ f.cell }}"><span class="chip brand">Cell {{ f.cell }} <a href="{% url 'risk_list' plan.pk %}" aria-label="Clear cell filter" style="margin-left:4px">{% icon "x" 12 %}</a></span>{% endif %}
+  <noscript><button class="btn btn-primary">Filter</button></noscript>
+  <span class="grow"></span>
+  <span id="export-links" class="row" style="gap:6px"><a class="btn btn-sm" href="{% url 'api_risks' plan.pk %}?{{ qs }}" title="JSON API with the same filters">{% icon "code" 14 %} JSON</a><a class="btn btn-sm" href="{% url 'risk_export' plan.pk %}?{{ qs }}" title="Download as CSV">{% icon "download" 14 %} CSV</a></span>
+  <button type="button" class="btn btn-primary btn-sm" data-open-add>{% icon "plus" 15 %} Add risk</button>
 </form>
-<div class="card" style="margin-top:16px;padding:0;overflow:auto">
-<table>
-  <thead><tr><th>#</th><th>Risk</th><th>Category</th><th>L</th><th>I</th><th>Score</th><th>Agent</th><th>Status</th></tr></thead>
+
+<div id="register-region">
+<div class="card flush"><div class="table-wrap"><table>
+  <thead><tr>
+    {% for key, label in cols %}<th>{% if key %}<a href="?{{ qs_nosort }}&sort={{ key }}" data-ajax>{{ label }}{% if sort == key %} ↓{% endif %}</a>{% else %}{{ label }}{% endif %}</th>{% endfor %}
+  </tr></thead>
   <tbody>
   {% for r in risks %}
-  <tr id="{{ r.code }}" class="{% if focus == r.code %}focus{% endif %}">
-    <td><b>{{ r.code }}</b></td>
-    <td>{{ r.title }}{% if r.triggers %}<div class="muted small">↳ may trigger {{ r.triggers.code }}</div>{% endif %}
-      <details><summary>Why this score?</summary>
-        <div class="reason">{{ r.reasoning|default:"No reasoning recorded." }}{% if r.user_edited %} <i>(scores edited by you)</i>{% endif %}<br><span class="muted">Residual after mitigations: {{ r.residual }}</span>
-          <form method="post" action="{% url 'risk_update' plan.pk r.pk %}" class="actions" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-            <label class="small" style="margin:0">L <input class="mini" type="number" min="1" max="5" name="likelihood" value="{{ r.likelihood }}"></label>
-            <label class="small" style="margin:0">I <input class="mini" type="number" min="1" max="5" name="impact" value="{{ r.impact }}"></label>
-            <select class="mini" name="status" aria-label="Status">{% for v, l in r.STATUS_CHOICES %}<option value="{{ v }}" {% if r.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-            <button class="btn btn-sm btn-primary">Save</button></form>
-          <form method="post" action="{% url 'risk_delete' plan.pk r.pk %}" style="margin-top:6px" onsubmit="return confirm('Remove {{ r.code }}?')">{% csrf_token %}<button class="btn-link small">Remove risk</button></form>
-        </div></details></td>
-    <td>{{ r.category }}</td><td>{{ r.likelihood }}</td><td>{{ r.impact }}</td>
-    <td class="score">{{ r.score }} <span class="chip {{ r.severity }}">{{ r.severity }}</span></td>
-    <td class="small">{{ r.source_agent|title }}</td><td><span class="chip">{{ r.get_status_display }}</span></td>
+  <tr id="{{ r.code }}" class="risk-row {% if focus == r.code %}focus{% endif %}" data-update="{% url 'risk_update' plan.pk r.pk %}">
+    <td><span class="chip code">{{ r.code }}</span></td>
+    <td><div class="risk-title">{{ r.title }}</div>
+      <div class="row" style="gap:10px"><button type="button" class="risk-toggle" data-code="{{ r.code }}" aria-expanded="false" aria-controls="why-{{ r.code }}">{% icon "chevron" 14 %} Why this score?</button>{% if r.triggers %}<span class="risk-sub">↳ may trigger {{ r.triggers.code }}</span>{% endif %}</div></td>
+    <td>{{ r.category }}</td>
+    <td><button type="button" class="cell-num" data-field="likelihood" title="Click to change likelihood" aria-label="Likelihood {{ r.likelihood }}, click to change">{{ r.likelihood }}</button></td>
+    <td><button type="button" class="cell-num" data-field="impact" title="Click to change impact" aria-label="Impact {{ r.impact }}, click to change">{{ r.impact }}</button></td>
+    <td class="score"><span class="score-num">{{ r.score }}</span> <span class="chip sev-chip {{ r.severity }}">{{ r.severity }}</span></td>
+    <td class="small">{% with a=r.source_agent %}{% if a == 'user' %}You{% elif a == 'team' %}Team{% else %}{{ a|title }}{% endif %}{% endwith %}</td>
+    <td><select class="mini" data-status-select aria-label="Status of {{ r.code }}">{% for v, l in r.STATUS_CHOICES %}<option value="{{ v }}" {% if r.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
   </tr>
-  {% empty %}<tr><td colspan="8" class="empty">No risks match these filters.</td></tr>{% endfor %}
-  </tbody>
-</table></div>
-<div class="actions" style="justify-content:space-between;margin-top:12px"><span class="muted small">Showing {{ risks|length }} of {{ filtered_count }} matching ({{ total_count }} total) · page {{ page }} of {{ pages }}</span>
-  <span class="actions">{% if has_prev %}<a class="btn btn-sm" href="?{{ qs }}&page={{ page|add:'-1' }}">‹ Prev</a>{% endif %}{% if has_next %}<a class="btn btn-sm" href="?{{ qs }}&page={{ page|add:'1' }}">Next ›</a>{% endif %}</span></div>
+  <tr id="why-{{ r.code }}" class="reason-row hide"><td></td><td colspan="7"><div class="why">
+    <div><h4>Why this score? {% if r.user_edited %}<span class="chip warn">edited by you</span>{% endif %}</h4><p style="margin:0">{{ r.reasoning|default:"No reasoning recorded." }}</p>
+      <p class="muted small" style="margin:10px 0 0">Residual after mitigations: <b class="resid-num resid-num-why">{{ r.residual }}</b> of {{ r.score }}</p></div>
+    <div><h4>Mitigations ({{ r.mitigations.all|length }})</h4>{% for m in r.mitigations.all %}<div class="small" style="margin-bottom:4px">{% if m.status == 'done' %}{% icon "check" 13 %}{% else %}○{% endif %} {{ m.title|truncatechars:70 }}</div>{% empty %}<span class="muted small">None yet.</span>{% endfor %}
+      <form method="post" action="{% url 'risk_delete' plan.pk r.pk %}" data-confirm="Remove {{ r.code }} from the register?" data-confirm-label="Remove risk" style="margin-top:10px">{% csrf_token %}<button class="btn-link small">{% icon "trash" 13 %} Remove risk</button></form></div>
+  </div></td></tr>
+  {% empty %}<tr><td colspan="8"><div class="empty" style="padding:30px"><h3>No risks match these filters</h3><p>Try clearing the search or the severity filter.</p><a class="btn btn-sm" href="{% url 'risk_list' plan.pk %}" data-ajax>Reset filters</a></div></td></tr>{% endfor %}
+  </tbody></table></div></div>
+<div class="pager"><span class="muted small">Showing {{ risks|length }} of {{ filtered_count }} matching ({{ total_count }} total) · page {{ page }} of {{ pages }}</span>
+  <span class="row" style="gap:6px">{% if has_prev %}<a class="btn btn-sm" data-ajax href="?{{ qs }}&page={{ page|add:'-1' }}">‹ Prev</a>{% endif %}{% if has_next %}<a class="btn btn-sm" data-ajax href="?{{ qs }}&page={{ page|add:'1' }}">Next ›</a>{% endif %}</span></div>
+</div>
 
-<div class="card" style="margin-top:18px"><h2>Add your own risk</h2>
-  <form method="post" action="{% url 'risk_add' plan.pk %}" class="form-row" style="align-items:end">{% csrf_token %}
-    <div style="grid-column:span 2">{% include "partials/field.html" with field=add_form.title %}</div>
-    {% include "partials/field.html" with field=add_form.category %}{% include "partials/field.html" with field=add_form.likelihood %}{% include "partials/field.html" with field=add_form.impact %}
-    <div class="field"><button class="btn btn-primary">+ Add risk</button></div></form></div>
+<dialog id="add-risk-dialog"><form method="post" action="{% url 'risk_add' plan.pk %}">{% csrf_token %}
+  <div class="dialog-head"><h2>Add your own risk</h2><button type="button" class="icon-btn" data-close-dlg aria-label="Close">{% icon "x" %}</button></div>
+  <div class="dialog-body">{% include "partials/field.html" with field=add_form.title %}
+    <div class="form-row">{% include "partials/field.html" with field=add_form.category %}{% include "partials/field.html" with field=add_form.likelihood %}{% include "partials/field.html" with field=add_form.impact %}</div>
+    <p class="help" style="margin:0">Likelihood and impact: 1 (very low) to 5 (very high).</p></div>
+  <div class="dialog-foot"><button type="button" class="btn" data-close-dlg>Cancel</button><button class="btn btn-primary">{% icon "plus" 15 %} Add risk</button></div></form></dialog>
 {% endif %}
 {% endblock %}

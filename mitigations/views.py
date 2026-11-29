@@ -1,10 +1,11 @@
 from django.contrib import messages
+from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from plans.access import get_owned_plan
+from plans.access import get_owned_plan, wants_json
 from risks.selectors import current_risks, plan_summary, sync_run_snapshot
 
 from .forms import MitigationForm
@@ -22,6 +23,21 @@ def _back(request, plan):
 
 def _owned_mitigation(request, plan, pk):
     return get_object_or_404(Mitigation, pk=pk, risk__plan=plan)
+
+
+def _totals(plan):
+    """Numbers shown above the board; returned to the page after a drag-and-drop so it can update without reloading."""
+    summary = plan_summary(plan)
+    items = [m for r in current_risks(plan) for m in r.mitigations.all()]
+    done = sum(1 for m in items if m.status == "done")
+    n = summary["count"] * 25
+    return {
+        "total": summary["total"], "residual": summary["residual"], "health": summary["health"],
+        "pct_total": min(100, round(100 * summary["total"] / n)) if n else 0,
+        "pct_residual": min(100, round(100 * summary["residual"] / n)) if n else 0,
+        "done": done, "n_items": len(items), "pct_done": round(100 * done / len(items)) if items else 0,
+        "counts": {k: sum(1 for m in items if m.status == k) for k, _ in COLUMNS},
+    }
 
 
 @login_required
@@ -77,6 +93,8 @@ def update_status(request, plan_id, pk):
         risk.status = "mitigating" if risk.mitigations.exclude(status="todo").exists() else "open"
         risk.save(update_fields=["status"])
     sync_run_snapshot(plan)
+    if wants_json(request):
+        return JsonResponse({"ok": True, "status": m.status, "label": m.get_status_display(), **_totals(plan)})
     messages.success(request, f"“{m.title[:50]}” moved to {m.get_status_display()}.")
     return _back(request, plan)
 

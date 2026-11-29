@@ -15,6 +15,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     # django-allauth: optional "Continue with Google" (OAuth 2.0); the button only shows when keys are set
     "allauth",
     "allauth.account",
@@ -24,6 +25,8 @@ INSTALLED_APPS = [
     "agents",
     "risks",
     "mitigations",
+    "teams",
+    "reports",
 ]
 
 MIDDLEWARE = [
@@ -50,6 +53,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "premortem.context.site",
+                "plans.notifications.alerts",
             ],
         },
     },
@@ -75,6 +79,18 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "premortem" / "ui-ux" / "static"]
 STATIC_ROOT = BASE_DIR / "premortem" / "ui-ux" / "staticfiles"
+
+# Password reset e-mails. Development prints them to the console; production reads SMTP settings from .env.
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=25)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="PreMortem <noreply@premortem.local>")
+
+# "Remember me" on the login form: unticked sessions end when the browser closes, ticked ones last two weeks.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
 
 # Authentication: pages marked @login_required send visitors to LOGIN_URL.
 LOGIN_URL = "login"
@@ -105,6 +121,14 @@ SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 ACCOUNT_EMAIL_VERIFICATION = "none"
 ACCOUNT_LOGOUT_REDIRECT_URL = LOGOUT_REDIRECT_URL
+
+# Agent runs take a while with a real model, so by default they run in a background thread and the browser shows
+# live progress. Tests (and anyone who prefers simple behaviour) can switch this off: the run then finishes
+# before the page responds.
+import sys  # noqa: E402
+
+AGENT_RUNS_IN_BACKGROUND = env.bool("AGENT_RUNS_IN_BACKGROUND", default="test" not in sys.argv[1:2])
+STALE_RUN_MINUTES = env.int("STALE_RUN_MINUTES", default=10)
 
 # --------------------------------------------------------------------------------------------- AI features
 SITE_NAME = "PreMortem"

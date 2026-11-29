@@ -72,7 +72,7 @@ class AuthTests(TestCase):
 
 
 class GoogleButtonTests(TestCase):
-    @override_settings(GOOGLE_ENABLED=False)
+    @override_settings(GOOGLE_ENABLED=False)  # a developer's real .env may contain Google keys
     def test_hidden_without_keys(self):
         self.assertNotContains(self.client.get(reverse("login")), "Continue with Google")
 

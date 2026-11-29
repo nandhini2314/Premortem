@@ -18,9 +18,15 @@ def current_risks(plan):
 def plan_summary(plan) -> dict:
     risks = list(current_risks(plan))
     scores = plan_scores(risks)
+    today = timezone.localdate()
+    open_tasks = [m for r in risks for m in r.mitigations.all() if m.status != "done"]
     return {
         **scores,
         "high": sum(1 for r in risks if r.severity == "HIGH"),
+        "med": sum(1 for r in risks if r.severity == "MED"),
+        "low": sum(1 for r in risks if r.severity == "LOW"),
+        "due": sum(1 for m in open_tasks if m.due_date and (m.due_date - today).days <= 7),
+        "open_tasks": len(open_tasks),
         "health": health_for(scores["total"], scores["residual"], scores["count"]),
         "run": plan.latest_run,
         "triggered": EarlySignal.objects.filter(risk__in=risks, triggered=True).count() if risks else 0,

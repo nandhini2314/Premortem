@@ -1,41 +1,27 @@
 {% extends "plan_base.html" %}
+{% load ui_tags %}
 {% block plan_content %}
-{% if not has_risks %}<div class="card empty"><p>Run the agents to see the heatmap.</p></div>{% else %}
-<div class="grid grid-2">
+{% if not has_risks %}<div class="card empty" style="margin-top:20px"><div class="art">{% icon "grid" 30 %}</div><h2>No heatmap yet</h2><p>Run the agents to see where danger concentrates.</p></div>{% else %}
+<div class="grid cols-2-1" style="margin-top:20px">
   <div class="card">
-    <div class="page-head" style="margin-bottom:12px"><h2 style="margin:0">Likelihood × Impact</h2>
+    <div class="card-head"><h2>{% icon "grid" %} Likelihood × Impact</h2>
       <div class="seg" role="group" aria-label="View"><a href="?view=before" class="{% if not after %}on{% endif %}">Before</a><a href="?view=after" class="{% if after %}on{% endif %}">After mitigations</a></div></div>
-    <div class="hm" id="hm">
-      {% for row in rows %}<div class="axis">{{ row.l }}</div>
-        {% for c in row.cells %}<button type="button" class="hm-cell {{ c.sev }}" data-l="{{ c.l }}" data-i="{{ c.i }}" data-sev="{{ c.sev }}" aria-label="Likelihood {{ c.l }}, impact {{ c.i }}, {{ c.risks|length }} risks, {{ c.sev }}">
-          <span class="sc">{{ c.score }}</span>{% for r in c.risks %}<span class="rk" data-code="{{ r.code }}" data-title="{{ r.title }}" data-cat="{{ r.category }}" data-status="{{ r.get_status_display }}" data-score="{{ r.score }}">{{ r.code }}</span>{% endfor %}</button>{% endfor %}
-      {% endfor %}
-      <div></div>{% for i in "12345" %}<div class="axis">{{ i }}</div>{% endfor %}
-    </div>
-    <div class="muted small" style="margin:8px 0 12px">Rows: likelihood (5 at top). Columns: impact (5 at right). Top-right is worst.</div>
-    <div class="legend"><span class="l">Low (1–8)</span><span class="m">Medium (9–15)</span><span class="h">High (16–25)</span></div>
+    <div class="hm-wrap"><div class="hm-ylabel">Likelihood →</div>
+      <div><div class="hm" id="hm" data-register="{% url 'risk_list' plan.pk %}">
+        {% for row in rows %}<div class="axis">{{ row.l }}</div>
+          {% for c in row.cells %}<button type="button" class="hm-cell {{ c.sev }} {% if not c.risks %}empty-cell{% endif %}" style="--k:{{ c.score }}" data-l="{{ c.l }}" data-i="{{ c.i }}" data-sev="{{ c.sev }}" aria-label="Likelihood {{ c.l }}, impact {{ c.i }}, {{ c.risks|length }} risk{{ c.risks|length|pluralize }}, {{ c.sev }}">
+            <span class="sc">{{ c.score }}</span>{% for r in c.risks %}<span class="rk" data-code="{{ r.code }}" data-title="{{ r.title }}" data-cat="{{ r.category }}" data-status="{{ r.get_status_display }}">{{ r.code }}</span>{% endfor %}</button>{% endfor %}
+        {% endfor %}
+        <div></div>{% for i in "12345" %}<div class="axis">{{ i }}</div>{% endfor %}
+      </div><div class="hm-xlabel center" style="margin-top:6px">Impact →</div></div></div>
+    <div class="row between" style="margin-top:14px"><div class="legend"><span class="l"><i></i>Low (1–8)</span><span class="m"><i></i>Medium (9–15)</span><span class="h"><i></i>High (16–25)</span></div>
+      <span class="muted xs">Top-right is worst.{% if after %} Likelihood shown after completed actions.{% endif %}</span></div>
   </div>
-  <div>
-    <div class="card" id="panel"><h2>Selected cell</h2><p class="muted small" id="panel-empty">Click a cell to see its risks.</p><div id="panel-body"></div></div>
-    <div class="card"><h2>Linked risks</h2>{% for a, b in links %}<div class="small"><b>{{ a.code }}</b> triggers <b>{{ b.code }}</b> <span class="muted">({{ a.title|truncatechars:30 }} → {{ b.title|truncatechars:30 }})</span></div>{% empty %}<p class="muted small" style="margin:0">No compounding links flagged.</p>{% endfor %}</div>
+  <div class="stack">
+    <div class="card" id="panel"><div class="card-head"><h2>Selected cell</h2></div><p class="muted small" id="panel-empty">{% icon "info" 14 %} Click a cell to see its risks.</p><div id="panel-body"></div></div>
+    <div class="card"><div class="card-head"><h2>{% icon "zap" %} Linked risks</h2></div>
+      {% for a, b in links %}<div class="small" style="margin-bottom:8px"><span class="chip code">{{ a.code }}</span> triggers <span class="chip code">{{ b.code }}</span><div class="muted xs">{{ a.title|truncatechars:34 }} → {{ b.title|truncatechars:34 }}</div></div>{% empty %}<p class="muted small" style="margin:0">No compounding links flagged.</p>{% endfor %}</div>
   </div>
 </div>
 {% endif %}
-{% endblock %}
-{% block scripts %}
-<script>
-(function () {
-  const reg = "{% url 'risk_list' plan.pk %}";
-  const body = document.getElementById('panel-body'), empty = document.getElementById('panel-empty');
-  document.querySelectorAll('.hm-cell').forEach(cell => cell.addEventListener('click', () => {
-    document.querySelectorAll('.hm-cell.sel').forEach(c => c.classList.remove('sel')); cell.classList.add('sel');
-    empty.style.display = 'none'; body.textContent = '';
-    const l = cell.dataset.l, i = cell.dataset.i, risks = cell.querySelectorAll('.rk');
-    const h = document.createElement('p'); h.innerHTML = '<b>L' + l + ' × I' + i + '</b> · score ' + (l * i) + ' (' + cell.dataset.sev + ') · ' + risks.length + ' risk(s)'; body.appendChild(h);
-    risks.forEach(r => { const d = document.createElement('div'); d.className = 'small'; d.style.marginBottom = '8px';
-      d.textContent = r.dataset.code + ' ' + r.dataset.title + ' — ' + r.dataset.status + ' • ' + r.dataset.cat; body.appendChild(d); });
-    if (risks.length) { const a = document.createElement('a'); a.className = 'btn btn-sm'; a.href = reg + '?cell=L' + l + 'I' + i; a.textContent = 'View in register'; body.appendChild(a); }
-  }));
-})();
-</script>
 {% endblock %}

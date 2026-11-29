@@ -36,6 +36,13 @@ class AgentRun(models.Model):
     def __str__(self):
         return f"{self.plan.name} run #{self.number}"
 
+    @property
+    def health(self):
+        """0-100 plan health of this run's snapshot (see risks.scoring.health_for)."""
+        from risks.scoring import health_for
+
+        return health_for(self.total_score, self.residual_score, self.risk_count)
+
 
 class AgentMessage(models.Model):
     """A logged step of a run: what an agent produced (kept for transparency)."""
