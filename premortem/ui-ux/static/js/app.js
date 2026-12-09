@@ -287,4 +287,24 @@
     });
   }
   $$("tr.click[data-href]").forEach((r) => r.addEventListener("click", (e) => { if (!e.target.closest("a,button")) location.href = r.dataset.href; }));
+
+  /* ------------------------------------------------------------------ swipe between plan tabs (phones) */
+  (function () {
+    const tabs = $$(".tabs a"); if (tabs.length < 2) return;
+    const cur = tabs.findIndex((a) => a.classList.contains("on")); if (cur < 0) return;
+    const main = $("#content"); if (!main) return;
+    let x0 = 0, y0 = 0, t0 = 0, ok = false;
+    main.addEventListener("touchstart", (e) => {
+      const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+      ok = e.touches.length === 1 && !e.target.closest(".table-wrap, input, select, textarea, .tabs, .col, .hm-cell, dialog, [draggable]");
+    }, { passive: true });
+    main.addEventListener("touchend", (e) => {
+      if (!ok) return; ok = false;
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 700) return;
+      const next = tabs[cur + (dx < 0 ? 1 : -1)]; if (!next) return;
+      main.classList.add("swipe-hint-active"); main.style.opacity = "0"; main.style.transform = "translateX(" + (dx < 0 ? "-" : "") + "24px)";
+      setTimeout(() => { location.href = next.href; }, 140);
+    }, { passive: true });
+  })();
 })();

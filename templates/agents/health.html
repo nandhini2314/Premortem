@@ -28,7 +28,7 @@
   </div>
 </div>
 <div class="card" style="margin-top:16px"><div class="card-head"><h2>{% icon "clock" %} Run history</h2>{% include "partials/run_form.html" with label="Re-run analysis" icon_name="refresh" %}</div>
-  <div class="table-wrap"><table><thead><tr><th>Run</th><th>Date</th><th>Risks</th><th>Total</th><th>Residual</th><th>Health</th><th>Mode</th></tr></thead><tbody>
-  {% for r in runs %}<tr class="click" data-href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><td><a href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><b>#{{ r.number }}</b></a></td><td>{{ r.started_at|date:"M j, g:i a" }}</td><td>{{ r.risk_count }}</td><td>{{ r.total_score }}</td><td>{{ r.residual_score }}</td><td>{{ r.health }}/100</td><td class="small">{{ r.get_mode_display }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="table-wrap"><table class="compact"><thead><tr><th>Run</th><th>Date</th><th class="hide-xs">Risks</th><th class="hide-xxs">Total</th><th>Residual</th><th>Health</th><th class="hide-xs">Mode</th></tr></thead><tbody>
+  {% for r in runs %}<tr class="click" data-href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><td><a href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><b>#{{ r.number }}</b></a></td><td>{{ r.started_at|date:"M j" }}<span class="hide-xs">, {{ r.started_at|date:"g:i a" }}</span></td><td class="hide-xs">{{ r.risk_count }}</td><td class="hide-xxs">{{ r.total_score }}</td><td>{{ r.residual_score }}</td><td>{{ r.health }}/100</td><td class="small hide-xs">{{ r.get_mode_display }}</td></tr>{% endfor %}</tbody></table></div></div>
 {% endif %}
 {% endblock %}
