@@ -2,6 +2,7 @@
 from django.utils import timezone
 
 from mitigations.models import EarlySignal, Mitigation
+from teams.models import TeamMember
 
 
 def alerts(request):
@@ -9,6 +10,13 @@ def alerts(request):
     if not user or not user.is_authenticated or request.path.startswith(("/static/", "/admin/")):
         return {}
     items = []
+    # Invitations: plans where the owner added this user to team mode and they have not submitted their risks yet.
+    invites = (TeamMember.objects.filter(user=user, submitted=False)
+               .exclude(plan__owner=user).exclude(plan__status="archived").exclude(plan__team_session__phase="revealed")
+               .select_related("plan", "plan__owner").order_by("-added_at")[:5])
+    for m in invites:
+        owner = m.plan.owner
+        items.append({"kind": "invite", "text": m.plan.name, "plan": m.plan, "owner": owner.get_full_name() or owner.username})
     signals = (EarlySignal.objects.filter(triggered=True, risk__plan__owner=user, risk__plan__status="analyzed")
                .select_related("risk", "risk__plan")[:20])
     for s in signals:

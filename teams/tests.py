@@ -165,3 +165,47 @@ class TeamModeTests(TestCase):
         self.assertEqual(plan.team_members.count(), 3)
         self.assertTrue(plan.team_members.get(user__username="demo_ana").submitted)
         self.assertFalse(plan.team_members.get(user__username="demo_ben").submitted)
+
+
+@offline
+class TeamInviteWording(TestCase):
+    """The bell announces invites, and the teammate list says plainly who has not submitted."""
+
+    def setUp(self):
+        self.owner = make_user("owner")
+        self.ana = make_user("ana")
+        self.plan = make_plan(self.owner)
+        TeamMember.objects.create(plan=self.plan, user=self.ana)
+
+    def login(self, name):
+        self.client.logout()
+        self.client.login(username=name, password="pw12345!x")
+
+    def test_invited_teammate_sees_the_invite_in_the_bell(self):
+        self.login("ana")
+        r = self.client.get(reverse("dashboard"))
+        kinds = [a["kind"] for a in r.context["alert_items"]]
+        self.assertIn("invite", kinds)
+        self.assertContains(r, "invited you to a plan")
+
+    def test_owner_does_not_get_an_invite_for_their_own_plan(self):
+        self.login("owner")
+        r = self.client.get(reverse("dashboard"))
+        self.assertNotIn("invite", [a["kind"] for a in r.context["alert_items"]])
+
+    def test_invite_disappears_once_the_teammate_submits(self):
+        self.login("ana")
+        self.client.post(reverse("team_add", args=[self.plan.pk]), {"text": "Ana's private worry"})
+        self.client.post(reverse("team_submit", args=[self.plan.pk]))
+        r = self.client.get(reverse("dashboard"))
+        self.assertNotIn("invite", [a["kind"] for a in r.context["alert_items"]])
+
+    def test_team_page_uses_clear_labels_and_submit_hint(self):
+        self.login("ana")
+        r = self.client.get(reverse("team_home", args=[self.plan.pk]))
+        self.assertContains(r, "Owner, not submitted")
+        self.assertContains(r, "Adding isn’t enough")
+        self.assertNotContains(r, ">Pending<")
+        self.login("owner")
+        r = self.client.get(reverse("team_home", args=[self.plan.pk]))
+        self.assertContains(r, "Not submitted yet")

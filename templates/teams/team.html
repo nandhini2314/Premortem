@@ -31,6 +31,7 @@
         <input type="text" name="text" maxlength="200" placeholder="Add a risk you worry about…" aria-label="New risk" required style="flex:1"><button class="btn">{% icon "plus" 15 %} Add</button></form>
       {% else %}<p class="small muted">You reached the limit of {{ limit }} risks.</p>{% endif %}
       <form method="post" action="{% url 'team_submit' plan.pk %}" style="margin-top:18px">{% csrf_token %}<button class="btn btn-primary" {% if not mine %}disabled{% endif %}>{% icon "send" 16 %} Submit my risks</button></form>
+      <p class="help">Adding isn’t enough. Press <b>Submit my risks</b> so the team can reveal everyone’s risks.</p>
     {% endif %}
   </div>
   <div class="locked-box"><div style="margin-bottom:8px">{% icon "lock" 28 %}</div><b>Phase 2 is locked</b><div class="small" style="margin-top:4px">Everyone’s risks appear here after the reveal, merged where they overlap.</div></div>
@@ -60,7 +61,7 @@
   <div class="card"><div class="card-head"><h2>{% icon "users" %} Teammates</h2><span class="muted xs">{{ rows|length }}</span></div>
     {% for r in rows %}<div class="mate"><span class="avatar {% if not r.submitted %}gray{% endif %}">{{ r.user|initials }}</span>
       <div class="grow"><b class="small">{{ r.user.get_full_name|default:r.user.username }}{% if r.user.pk == user.pk %} (you){% endif %}</b><div class="xs muted">{% if r.is_owner %}Owner{% else %}Teammate{% endif %}{% if session.revealed %} · {{ r.count }} risk{{ r.count|pluralize }}{% endif %}</div></div>
-      {% if session.revealed %}{% if r.count %}<span class="chip ok">{% icon "check" 12 %} Submitted</span>{% else %}<span class="chip">No risks added</span>{% endif %}{% elif r.submitted %}<span class="chip ok">{% icon "check" 12 %} Submitted</span>{% elif r.user.pk == user.pk %}<span class="chip warn">Draft</span>{% else %}<span class="chip">Pending</span>{% endif %}
+      {% if session.revealed %}{% if r.count %}<span class="chip ok">{% icon "check" 12 %} Submitted</span>{% else %}<span class="chip">No risks added</span>{% endif %}{% elif r.submitted %}<span class="chip ok">{% icon "check" 12 %} Submitted</span>{% elif r.is_owner %}<span class="chip warn">Owner, not submitted</span>{% elif r.user.pk == user.pk %}<span class="chip warn">Draft</span>{% else %}<span class="chip">Not submitted yet</span>{% endif %}
       {% if is_owner and not r.is_owner and not session.revealed %}<form method="post" action="{% url 'team_remove_member' plan.pk r.member.pk %}" data-confirm="Remove {{ r.user.username }} and their private risks?" data-confirm-label="Remove">{% csrf_token %}<button class="btn-link" aria-label="Remove teammate">{% icon "x" 14 %}</button></form>{% endif %}
     </div>{% endfor %}
     {% if is_owner and not session.revealed %}

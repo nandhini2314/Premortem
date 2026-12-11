@@ -53,10 +53,16 @@
         <div class="menu-panel">
           <h4>Needs attention</h4>
           {% for a in alert_items %}
-          <a class="menu-item" href="{% if a.kind == 'signal' %}{% url 'plan_mitigations' a.plan.pk %}{% else %}{% url 'plan_mitigations' a.plan.pk %}{% endif %}">
+          {% if a.kind == 'invite' %}
+          <a class="menu-item" href="{% url 'team_home' a.plan.pk %}">
+            <span class="chip ok">{% icon "users" 13 %}</span>
+            <span><b>{{ a.owner }} invited you to a plan</b><br><span class="muted xs">Add your private risks · {{ a.text|truncatechars:40 }}</span></span></a>
+          {% else %}
+          <a class="menu-item" href="{% url 'plan_mitigations' a.plan.pk %}">
             {% if a.kind == 'signal' %}<span class="chip bad">{% icon "alert" 13 %}</span>{% else %}<span class="chip warn">{% icon "clock" 13 %}</span>{% endif %}
             <span><b>{{ a.text|truncatechars:60 }}</b><br><span class="muted xs">{% if a.kind == 'signal' %}Early-warning signal triggered{% else %}Overdue since {{ a.due|date:"M j" }}{% endif %} · {{ a.plan.name }} · {{ a.code }}</span></span></a>
-          {% empty %}<p class="muted small" style="padding:10px 12px;margin:0">{% icon "shield-check" 16 %} All clear: no triggered signals or overdue actions.</p>{% endfor %}
+          {% endif %}
+          {% empty %}<p class="muted small" style="padding:10px 12px;margin:0">{% icon "shield-check" 16 %} All clear: no invites, triggered signals or overdue actions.</p>{% endfor %}
         </div>
       </div>
       <button class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode"><span class="show-light">{% icon "moon" %}</span><span class="show-dark">{% icon "sun" %}</span></button>

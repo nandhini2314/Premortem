@@ -28,14 +28,15 @@ def run_agents(request, plan_id):
     if not (plan.goal and plan.launch_date):
         messages.error(request, "Finish the intake (goal and target date) before running the agents.")
         return redirect("plan_intake", plan_id=plan.pk)
-    # Model calls cost money and time, so they are limited per member. Offline runs are free and never limited.
-    if available_backends() and not guardrails.allow_request(request.user.pk, settings.AI_RUNS_PER_HOUR):
-        messages.error(request, f"You have reached the limit of {settings.AI_RUNS_PER_HOUR} AI runs per hour. Please try again later.")
-        return redirect("plan_overview", plan_id=plan.pk)
     busy = active_run(plan)
     if busy:  # never start two runs of the same plan at once
         messages.info(request, f"Run #{busy.number} is already in progress.")
         return redirect("run_progress", plan_id=plan.pk, number=busy.number)
+    # Checked after the in-progress test so a bounced click does not use up the allowance.
+    # Model calls cost money and time, so they are limited per member. Offline runs are free and never limited.
+    if available_backends() and not guardrails.allow_request(request.user.pk, settings.AI_RUNS_PER_HOUR):
+        messages.error(request, f"You have reached the limit of {settings.AI_RUNS_PER_HOUR} AI runs per hour. Please try again later.")
+        return redirect("plan_overview", plan_id=plan.pk)
     tone = "harsh" if request.POST.get("tone") == "harsh" else "realistic"
     run = launch(plan, tone)
     if run.status == "running":  # background thread: show live progress

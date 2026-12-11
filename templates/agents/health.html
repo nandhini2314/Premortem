@@ -19,8 +19,8 @@
     {% if runs|length < 2 %}<p class="muted small" style="margin:0">Run the analysis at least twice to compare two runs.</p>{% else %}
     <form method="get" class="form-row" style="margin-bottom:12px">
       <div><label for="a">From</label><select id="a" name="a">{% for r in runs %}<option value="{{ r.number }}" {% if compare and compare.a.pk == r.pk %}selected{% elif not compare and forloop.last %}selected{% endif %}>Run {{ r.number }}</option>{% endfor %}</select></div>
-      <div><label for="b">To</label><select id="b" name="b">{% for r in runs %}<option value="{{ r.number }}" {% if compare and compare.b.pk == r.pk %}selected{% elif not compare and forloop.first %}selected{% endif %}>Run {{ r.number }}</option>{% endfor %}</select></div></div>
-    <button class="btn btn-sm">Compare</button>{% endif %}
+      <div><label for="b">To</label><select id="b" name="b">{% for r in runs %}<option value="{{ r.number }}" {% if compare and compare.b.pk == r.pk %}selected{% elif not compare and forloop.first %}selected{% endif %}>Run {{ r.number }}</option>{% endfor %}</select></div>
+      <button class="btn btn-sm">Compare</button></form>{% endif %}
     {% if compare %}<hr><ul class="small" style="padding-left:18px;line-height:1.8;margin:0">
       <li><b>{{ compare.added|length }}</b> new risk{{ compare.added|length|pluralize }}{% if compare.added %}: <span class="muted">{{ compare.added|join:"; " }}</span>{% endif %}</li>
       <li><b>{{ compare.resolved|length }}</b> no longer present{% if compare.resolved %}: <span class="muted">{{ compare.resolved|join:"; " }}</span>{% endif %}</li>
