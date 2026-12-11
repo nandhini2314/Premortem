@@ -89,8 +89,11 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="PreMortem <noreply@premortem.local>")
 
-# "Remember me" on the login form: unticked sessions end when the browser closes, ticked ones last two weeks.
-SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
+# "Remember me" on the login form: unticked sessions also end when the browser closes.
+# Log users out after 15 minutes of inactivity: the session expires 15 min after the
+# last request, and SAVE_EVERY_REQUEST refreshes that timer on every request.
+SESSION_COOKIE_AGE = 60 * 15
+SESSION_SAVE_EVERY_REQUEST = True
 
 # Authentication: pages marked @login_required send visitors to LOGIN_URL.
 LOGIN_URL = "login"

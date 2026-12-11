@@ -105,13 +105,18 @@ class AccountTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("/accounts/reset/", mail.outbox[0].body)
 
-    def test_remember_me_unticked_expires_with_browser(self):
+    def test_remember_me_remembers_username_only(self):
         self.client.logout()
-        self.client.post(reverse("login"), {"username": "ann", "password": "pw12345!x"})
-        self.assertTrue(self.client.session.get_expire_at_browser_close())
+        r = self.client.post(reverse("login"), {"username": "ann", "password": "pw12345!x", "remember": "1"})
+        self.assertEqual(r.cookies["pm_username"].value, "ann")
+        self.client.logout()  # also clears the test client's cookies, so replay the cookie by hand
+        self.client.cookies["pm_username"] = "ann"
+        page = self.client.get(reverse("login"))
+        self.assertContains(page, 'value="ann"')
+        self.assertContains(page, 'value="1" checked')
         self.client.logout()
-        self.client.post(reverse("login"), {"username": "ann", "password": "pw12345!x", "remember": "1"})
-        self.assertFalse(self.client.session.get_expire_at_browser_close())
+        r = self.client.post(reverse("login"), {"username": "ann", "password": "pw12345!x"})
+        self.assertEqual(r.cookies["pm_username"].value, "")  # unticked clears it
 
 
 @offline

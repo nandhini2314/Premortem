@@ -28,10 +28,34 @@ class PreMortemLoginView(LoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
+    REMEMBER_COOKIE = "pm_username"
+
+    def get_initial(self):
+        initial = super().get_initial()
+        saved = self.request.COOKIES.get(self.REMEMBER_COOKIE, "")
+        if saved:
+            initial["username"] = saved  # pre-fill the username box
+        return initial
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        if self.request.method == "POST":
+            ctx["remember_checked"] = bool(self.request.POST.get("remember"))
+        else:
+            ctx["remember_checked"] = bool(self.request.COOKIES.get(self.REMEMBER_COOKIE))
+        return ctx
+
     def form_valid(self, form):
+        """"Remember me" only remembers the username (never the password or the login itself)."""
         response = super().form_valid(form)
-        if not self.request.POST.get("remember"):
-            self.request.session.set_expiry(0)  # "Remember me" unticked: the session ends when the browser closes
+        if self.request.POST.get("remember"):
+            response.set_cookie(
+                self.REMEMBER_COOKIE, form.get_user().get_username(),
+                max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax",
+                secure=self.request.is_secure(),
+            )
+        else:
+            response.delete_cookie(self.REMEMBER_COOKIE)
         return response
 
 

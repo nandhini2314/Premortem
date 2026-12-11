@@ -12,7 +12,7 @@
       {% include "partials/field.html" with field=form.username %}
       <div class="field"><label for="{{ form.password.id_for_label }}">Password</label>
         <div class="pw-wrap">{{ form.password }}<button type="button" data-pw-toggle="{{ form.password.id_for_label }}" aria-label="Show or hide password">{% icon "eye" 18 %}</button></div>{{ form.password.errors }}</div>
-      <div class="row between" style="margin:-4px 0 16px"><label class="check"><input type="checkbox" name="remember" value="1" checked> Remember me</label><a class="small" href="{% url 'password_reset' %}">Forgot password?</a></div>
+      <div class="row between" style="margin:-4px 0 16px"><label class="check"><input type="checkbox" name="remember" value="1"{% if remember_checked %} checked{% endif %}> Remember my username</label><a class="small" href="{% url 'password_reset' %}">Forgot password?</a></div>
       <input type="hidden" name="next" value="{{ next }}">
       <button class="btn btn-primary btn-lg btn-block" type="submit">Log in</button>
     </form>
