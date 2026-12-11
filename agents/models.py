@@ -77,3 +77,26 @@ class AgentMessage(models.Model):
 
     def __str__(self):
         return f"{self.run} / {self.agent}: {self.summary[:40]}"
+
+
+class HealthSnapshot(models.Model):
+    """One point on the Plan Health chart: the plan's scores at the moment the member pressed Recalculate."""
+
+    plan = models.ForeignKey("plans.Plan", on_delete=models.CASCADE, related_name="health_snapshots")
+    run = models.ForeignKey(AgentRun, null=True, blank=True, on_delete=models.SET_NULL, related_name="snapshots")
+    total_score = models.PositiveIntegerField(default=0)
+    residual_score = models.PositiveIntegerField(default=0)
+    risk_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.plan} snapshot {self.created_at:%Y-%m-%d %H:%M}"
+
+    @property
+    def health(self):
+        from risks.scoring import health_for
+
+        return health_for(self.total_score, self.residual_score, self.risk_count)

@@ -9,12 +9,13 @@ from django.views.decorators.http import require_POST
 
 from plans.access import get_owned_plan
 from risks.models import Risk
-from risks.selectors import current_risks
+from risks.scoring import health_for, plan_scores
+from risks.selectors import current_risks, sync_run_snapshot
 
 from .ai import guardrails
 from .ai.client import available_backends
 from .ai.pipeline import _similar
-from .models import AgentRun
+from .models import AgentRun, HealthSnapshot
 from .runner import active_run, launch, progress
 
 
@@ -116,17 +117,50 @@ def transcript_download(request, plan_id, number):
 
 
 @login_required
+@require_POST
+def recalculate(request, plan_id):
+    """Save a new point on the health chart from the current scores and tasks. No agents are called."""
+    plan = get_owned_plan(request, plan_id)
+    run = plan.latest_run
+    if not run:
+        messages.error(request, "Run the agents first, then you can recalculate.")
+        return redirect("plan_health", plan_id=plan.pk)
+    sync_run_snapshot(plan)  # keeps the run history table in step with the same numbers
+    run.refresh_from_db()
+    last = plan.health_snapshots.order_by("-created_at", "-id").first()
+    now = (run.total_score, run.residual_score, run.risk_count)
+    if last and last.run_id == run.pk and (last.total_score, last.residual_score, last.risk_count) == now:
+        messages.info(request, f"Nothing has changed since the last calculation. Health is {last.health}/100.")
+        return redirect("plan_health", plan_id=plan.pk)
+    snap = HealthSnapshot.objects.create(
+        plan=plan, run=run, total_score=now[0], residual_score=now[1], risk_count=now[2])
+    if last:
+        messages.success(
+            request,
+            f"Recalculated without running the agents. Health {last.health} → {snap.health}/100, "
+            f"total risk {last.total_score} → {snap.total_score}, residual {last.residual_score} → {snap.residual_score}, "
+            f"risks {last.risk_count} → {snap.risk_count}.")
+    else:
+        messages.success(
+            request,
+            f"First calculation saved: health {snap.health}/100, total risk {snap.total_score}, "
+            f"residual {snap.residual_score}, {snap.risk_count} risks.")
+    return redirect("plan_health", plan_id=plan.pk)
+
+
+@login_required
 def health(request, plan_id):
     plan = get_owned_plan(request, plan_id)
     runs = list(plan.runs.filter(status="complete").order_by("number"))
     # inline SVG line chart (no JS library needed)
     w, h, pad = 640, 260, 40
-    peak = max([r.total_score for r in runs] + [25])
+    snaps = list(plan.health_snapshots.select_related("run").order_by("created_at", "id"))
+    peak = max([s.total_score for s in snaps] + [25])
     pts = []
-    for n, r in enumerate(runs):
-        x = pad + (n * (w - 2 * pad) / max(1, len(runs) - 1) if len(runs) > 1 else (w - 2 * pad) / 2)
+    for n, r in enumerate(snaps):
+        x = pad + (n * (w - 2 * pad) / max(1, len(snaps) - 1) if len(snaps) > 1 else (w - 2 * pad) / 2)
         pts.append({
-            "run": r, "x": round(x, 1),
+            "snap": r, "n": n + 1, "x": round(x, 1),
             "yt": round(h - pad - (h - 2 * pad) * r.total_score / peak, 1),
             "yr": round(h - pad - (h - 2 * pad) * r.residual_score / peak, 1),
         })
@@ -134,6 +168,12 @@ def health(request, plan_id):
     total_area = (f"{pts[0]['x']},{h - pad} " + " ".join(f"{p['x']},{p['yt']}" for p in pts) + f" {pts[-1]['x']},{h - pad}") if pts else ""
     total_line = " ".join(f"{p['x']},{p['yt']}" for p in pts)
     resid_line = " ".join(f"{p['x']},{p['yr']}" for p in pts)
+
+    stale = False
+    if runs:
+        live = plan_scores(current_risks(plan))
+        last = snaps[-1] if snaps else None
+        stale = last is None or (live["total"], live["residual"], live["count"]) != (last.total_score, last.residual_score, last.risk_count)
 
     compare = None
     a, b = request.GET.get("a"), request.GET.get("b")
@@ -149,5 +189,5 @@ def health(request, plan_id):
     return render(request, "agents/health.html", {
         "plan": plan, "runs": list(reversed(runs)), "pts": pts, "total_line": total_line,
         "resid_line": resid_line, "ticks": ticks, "total_area": total_area, "w": w, "h": h, "pad": pad, "peak": peak, "compare": compare,
-        "active_tab": "health",
+        "active_tab": "health", "stale": stale, "history": list(reversed(pts)),
     })

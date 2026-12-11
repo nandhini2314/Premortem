@@ -3,18 +3,20 @@
 {% block plan_content %}
 {% if not runs %}<div class="card empty" style="margin-top:20px"><div class="art">{% icon "activity" 30 %}</div><h2>No health data yet</h2><p>Run the agents to start tracking whether your plan is getting safer.</p></div>{% else %}
 <div class="grid cols-2-1" style="margin-top:20px">
-  <div class="card" style="position:relative"><div class="card-head"><h2>{% icon "activity" %} Total vs. residual risk by run</h2></div>
+  <div class="card" style="position:relative"><div class="card-head"><h2>{% icon "activity" %} Total vs. residual risk by recalculation</h2></div>
+    {% if not pts %}<p class="muted small" style="margin:8px 0 0">No points yet. Press <b>Recalculate</b> to save the first one. Each press adds a point from your current scores and finished tasks.</p>{% else %}
     <svg class="chart" viewBox="0 0 {{ w }} {{ h }}" role="img" aria-label="Line chart of total and residual risk score per run">
       {% for t in ticks %}<line class="grid-line" x1="{{ pad }}" x2="{{ w|add:'-24' }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text x="{{ pad|add:'-8' }}" y="{{ t.y|add:'4' }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
       {% if pts|length > 1 %}<polygon class="area-total" points="{{ total_area }}"/>{% endif %}
       <polyline class="ln-total" fill="none" stroke-width="2.6" stroke-linejoin="round" points="{{ total_line }}"/>
       <polyline class="ln-resid" fill="none" stroke-width="2.6" stroke-dasharray="7 5" stroke-linejoin="round" points="{{ resid_line }}"/>
       {% for p in pts %}<circle class="pt-total" cx="{{ p.x }}" cy="{{ p.yt }}" r="7"/><circle class="pt-resid" cx="{{ p.x }}" cy="{{ p.yr }}" r="4"/>
-      <text x="{{ p.x }}" y="{{ h|add:'-14' }}" text-anchor="middle">Run {{ p.run.number }}</text>
-      <rect class="hit" x="{{ p.x|add:'-26' }}" y="{{ pad|add:'-10' }}" width="52" height="{{ h|add:'-72' }}" data-tip="<b>Run {{ p.run.number }}</b> · {{ p.run.started_at|date:'M j' }}<br>Total {{ p.run.total_score }} · Residual {{ p.run.residual_score }}<br>{{ p.run.risk_count }} risks"/>{% endfor %}
-    </svg><div class="chart-tip" id="chart-tip"></div>
+      <text x="{{ p.x }}" y="{{ h|add:'-14' }}" text-anchor="middle">#{{ p.n }}</text>
+      <rect class="hit" x="{{ p.x|add:'-26' }}" y="{{ pad|add:'-10' }}" width="52" height="{{ h|add:'-72' }}" data-tip="<b>Calculation #{{ p.n }}</b> · {{ p.snap.created_at|date:'M j, g:i a' }}{% if p.snap.run %} · Run {{ p.snap.run.number }}{% endif %}<br>Total {{ p.snap.total_score }} · Residual {{ p.snap.residual_score }}<br>{{ p.snap.risk_count }} risks · health {{ p.snap.health }}/100"/>{% endfor %}
+    </svg><div class="chart-tip" id="chart-tip"></div>{% endif %}
     <div class="legend" style="margin-top:6px"><span><b style="color:var(--high-solid)">━</b> Total risk</span><span><b style="color:var(--low-solid)">╍</b> Residual (after mitigations)</span></div>
-    <p class="muted small" style="margin:10px 0 0">Re-run the analysis as your plan changes. The latest run’s residual updates as you complete mitigations.</p></div>
+    {% if stale %}<div class="msg info" style="margin-top:12px">Your scores or tasks differ from the last calculation. Press <b>Recalculate</b> to add a point to this chart.</div>{% endif %}
+    <p class="muted small" style="margin:10px 0 0">Each <b>Recalculate</b> adds a point from your edited scores and finished tasks and does not call the agents. <b>Re-run analysis</b> (on the Overview tab) runs all the agents again and finds a fresh set of risks, so it does not add a point; press Recalculate afterwards to start tracking the new set.</p></div>
   <div class="card"><div class="card-head"><h2>{% icon "split" %} Compare runs</h2></div>
     {% if runs|length < 2 %}<p class="muted small" style="margin:0">Run the analysis at least twice to compare two runs.</p>{% else %}
     <form method="get" class="form-row" style="margin-bottom:12px">
@@ -27,8 +29,10 @@
       <li>Total score <span class="delta {% if compare.d_total <= 0 %}good{% else %}bad{% endif %}">{{ compare.d_total|stringformat:"+d" }}</span> · Residual <span class="delta {% if compare.d_resid <= 0 %}good{% else %}bad{% endif %}">{{ compare.d_resid|stringformat:"+d" }}</span></li></ul>{% endif %}
   </div>
 </div>
-<div class="card" style="margin-top:16px"><div class="card-head"><h2>{% icon "clock" %} Run history</h2>{% include "partials/run_form.html" with label="Re-run analysis" icon_name="refresh" %}</div>
-  <div class="table-wrap"><table class="compact"><thead><tr><th>Run</th><th>Date</th><th class="hide-xs">Risks</th><th class="hide-xxs">Total</th><th>Residual</th><th>Health</th><th class="hide-xs">Mode</th></tr></thead><tbody>
-  {% for r in runs %}<tr class="click" data-href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><td><a href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><b>#{{ r.number }}</b></a></td><td>{{ r.started_at|date:"M j" }}<span class="hide-xs">, {{ r.started_at|date:"g:i a" }}</span></td><td class="hide-xs">{{ r.risk_count }}</td><td class="hide-xxs">{{ r.total_score }}</td><td>{{ r.residual_score }}</td><td>{{ r.health }}/100</td><td class="small hide-xs">{{ r.get_mode_display }}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card" style="margin-top:16px"><div class="card-head"><h2>{% icon "clock" %} Recalculation history</h2>
+    <form method="post" action="{% url 'plan_recalculate' plan.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-primary" type="submit" title="Save a new point from your edits. No agents are run.">{% icon "activity" 16 %} Recalculate</button></form></div>
+  {% if not history %}<p class="muted small" style="margin:0">Nothing yet. Each time you press Recalculate, the result is listed here.</p>{% else %}
+  <div class="table-wrap"><table class="compact"><thead><tr><th>#</th><th>Date</th><th>Run</th><th class="hide-xs">Risks</th><th class="hide-xxs">Total</th><th>Residual</th><th>Health</th></tr></thead><tbody>
+  {% for p in history %}<tr><td><b>#{{ p.n }}</b></td><td>{{ p.snap.created_at|date:"M j" }}<span class="hide-xs">, {{ p.snap.created_at|date:"g:i a" }}</span></td><td>{% if p.snap.run %}<a href="{% url 'plan_transcript' plan.pk %}?run={{ p.snap.run.number }}">#{{ p.snap.run.number }}</a>{% else %}n/a{% endif %}</td><td class="hide-xs">{{ p.snap.risk_count }}</td><td class="hide-xxs">{{ p.snap.total_score }}</td><td>{{ p.snap.residual_score }}</td><td>{{ p.snap.health }}/100</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div>
 {% endif %}
 {% endblock %}

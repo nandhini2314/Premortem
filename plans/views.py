@@ -182,7 +182,8 @@ def plan_overview(request, plan_id):
     plan = get_owned_plan(request, plan_id)
     summary = plan_summary(plan)
     top = sorted(current_risks(plan), key=lambda r: -r.score)[:5]
-    return render(request, "plans/overview.html", {"plan": plan, "active_tab": "overview", **summary, "top_risks": top})
+    runs = list(plan.runs.filter(status="complete").order_by("-number"))
+    return render(request, "plans/overview.html", {"plan": plan, "active_tab": "overview", **summary, "top_risks": top, "runs": runs})
 
 
 @login_required

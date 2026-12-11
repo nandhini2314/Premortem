@@ -27,11 +27,15 @@
     <div class="card"><div class="card-head"><h2>{% icon "file" %} Plan details</h2></div>
       <p class="small"><b>Goal.</b> {{ plan.goal }}</p>
       <p class="small muted" style="margin:0">Target {{ plan.launch_date|date:"M j, Y" }} · Budget {% if plan.budget is not None %}${{ plan.budget|floatformat:"0g" }}{% else %}n/a{% endif %} · Team of {{ plan.team_size }}</p>
-      <div class="row" style="margin-top:14px">{% include "partials/run_form.html" with label="Re-run analysis" btn_class="btn" icon_name="refresh" %}<a class="btn" href="{% url 'plan_intake' plan.pk %}?step=1">{% icon "edit" 16 %} Edit plan</a></div></div>
+      <div class="row" style="margin-top:14px"><a class="btn" href="{% url 'plan_intake' plan.pk %}?step=1">{% icon "edit" 16 %} Edit plan</a></div></div>
     <div class="card"><div class="row">
       <form method="post" action="{% url 'plan_archive' plan.pk %}">{% csrf_token %}<button class="btn btn-sm">{% icon "archive" 14 %} {% if plan.status == 'archived' %}Restore{% else %}Archive{% endif %}</button></form>
       <form method="post" action="{% url 'plan_delete' plan.pk %}" data-confirm="Delete “{{ plan.name }}” and all of its runs, risks and tasks? This cannot be undone." data-confirm-label="Delete plan">{% csrf_token %}<button class="btn btn-sm btn-danger">{% icon "trash" 14 %} Delete</button></form></div></div>
   </div>
 </div>
+<div class="card" style="margin-top:16px"><div class="card-head"><h2>{% icon "clock" %} Run history</h2>{% include "partials/run_form.html" with label="Re-run analysis" icon_name="refresh" %}</div>
+  <p class="muted small" style="margin:0 0 10px">Each re-run asks all the agents for a fresh analysis, so the risks can differ from run to run. Open a run to read its transcript.</p>
+  <div class="table-wrap"><table class="compact"><thead><tr><th>Run</th><th>Date</th><th class="hide-xs">Risks</th><th class="hide-xxs">Total</th><th>Residual</th><th>Health</th><th class="hide-xs">Mode</th></tr></thead><tbody>
+  {% for r in runs %}<tr class="click" data-href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><td><a href="{% url 'plan_transcript' plan.pk %}?run={{ r.number }}"><b>#{{ r.number }}</b></a></td><td>{{ r.started_at|date:"M j" }}<span class="hide-xs">, {{ r.started_at|date:"g:i a" }}</span></td><td class="hide-xs">{{ r.risk_count }}</td><td class="hide-xxs">{{ r.total_score }}</td><td>{{ r.residual_score }}</td><td>{{ r.health }}/100</td><td class="small hide-xs">{{ r.get_mode_display }}</td></tr>{% endfor %}</tbody></table></div></div>
 {% endif %}
 {% endblock %}

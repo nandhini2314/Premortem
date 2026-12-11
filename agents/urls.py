@@ -10,4 +10,5 @@ urlpatterns = [
     path("transcript/", views.transcript, name="plan_transcript"),
     path("transcript/<int:number>/download/", views.transcript_download, name="transcript_download"),
     path("health/", views.health, name="plan_health"),
+    path("health/recalculate/", views.recalculate, name="plan_recalculate"),
 ]

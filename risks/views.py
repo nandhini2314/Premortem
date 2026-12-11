@@ -11,7 +11,7 @@ from . import exports
 from .forms import RiskCreateForm, RiskScoreForm
 from .models import Risk
 from .scoring import LOW_MAX, MEDIUM_MAX, residual_likelihood_for, residual_score_for
-from .selectors import current_risks, sync_run_snapshot
+from .selectors import current_risks
 
 SORTS = {"score": lambda r: -r.score, "code": lambda r: int(r.code[1:] or 0), "category": lambda r: r.category,
          "likelihood": lambda r: -r.likelihood, "impact": lambda r: -r.impact, "status": lambda r: r.status}
@@ -77,7 +77,6 @@ def risk_update(request, plan_id, risk_id):
         risk = form.save(commit=False)
         risk.user_edited = True
         risk.save()
-        sync_run_snapshot(plan)
         if wants_json(request):
             return JsonResponse({"ok": True, "code": risk.code, "score": risk.score, "severity": risk.severity,
                                  "likelihood": risk.likelihood, "impact": risk.impact, "status": risk.status,
@@ -108,7 +107,6 @@ def risk_add(request, plan_id):
         risk.plan, risk.run, risk.code, risk.source_agent, risk.user_edited = plan, run, f"R{n}", "user", True
         risk.reasoning = "Added by you."
         risk.save()
-        sync_run_snapshot(plan)
         messages.success(request, f"Added {risk.code}: {risk.title}")
     else:
         messages.error(request, "Could not add risk: " + "; ".join(e for errs in form.errors.values() for e in errs))
@@ -121,7 +119,6 @@ def risk_delete(request, plan_id, risk_id):
     plan = get_owned_plan(request, plan_id)
     risk = get_object_or_404(Risk, pk=risk_id, plan=plan)
     risk.delete()
-    sync_run_snapshot(plan)
     messages.success(request, f"Removed {risk.code}.")
     return redirect("risk_list", plan_id=plan.pk)
 

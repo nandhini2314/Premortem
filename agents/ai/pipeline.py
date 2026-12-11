@@ -352,7 +352,7 @@ def _execute(r: Runner, plan: Plan, run, tone):
             created[code] = Risk.objects.create(
                 plan=plan, run=run, code=code, title=row["title"], category=row["category"],
                 likelihood=row["likelihood"], impact=row["impact"], reasoning=row["why"],
-                source_agent=row["agent"],
+                source_agent=row["agent"]
             )
         for link in qt["links"]:
             a, b = code_for_n.get(link["from"]), code_for_n.get(link["to"])

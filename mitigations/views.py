@@ -6,7 +6,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from plans.access import get_owned_plan, wants_json
-from risks.selectors import current_risks, plan_summary, sync_run_snapshot
+from risks.selectors import current_risks, plan_summary
 
 from .forms import MitigationForm
 from .models import EarlySignal, Mitigation
@@ -92,7 +92,6 @@ def update_status(request, plan_id, pk):
     if risk.status != "resolved":
         risk.status = "mitigating" if risk.mitigations.exclude(status="todo").exists() else "open"
         risk.save(update_fields=["status"])
-    sync_run_snapshot(plan)
     if wants_json(request):
         return JsonResponse({"ok": True, "status": m.status, "label": m.get_status_display(), **_totals(plan)})
     messages.success(request, f"“{m.title[:50]}” moved to {m.get_status_display()}.")
@@ -123,7 +122,6 @@ def delete(request, plan_id, pk):
     plan = get_owned_plan(request, plan_id)
     m = _owned_mitigation(request, plan, pk)
     m.delete()
-    sync_run_snapshot(plan)
     messages.success(request, "Task removed.")
     return _back(request, plan)
 

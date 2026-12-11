@@ -95,8 +95,50 @@ class WorkflowTests(TestCase):
         for m in Mitigation.objects.filter(risk__plan=plan):
             self.client.post(reverse("mitigation_status", args=[plan.pk, m.pk]), {"status": "done"})
         run.refresh_from_db()
+        self.assertEqual(run.residual_score, before)  # the stored numbers wait for Recalculate
+        self.client.post(reverse("plan_recalculate", args=[plan.pk]))
+        run.refresh_from_db()
         self.assertLess(run.residual_score, before)
         self.assertEqual(run.total_score, before)
+        self.assertEqual(plan.health_snapshots.count(), 1)
+
+    def test_recalculate_does_not_call_the_agents_and_reports_the_change(self):
+        from unittest import mock
+
+        plan = make_plan(self.user)
+        run = run_pipeline(plan)
+        risk = Risk.objects.filter(plan=plan, run=run).first()
+        self.client.post(reverse("plan_recalculate", args=[plan.pk]))  # baseline point
+        old_total = run.total_score
+        self.client.post(reverse("risk_update", args=[plan.pk, risk.pk]), {"likelihood": 1, "impact": 1, "status": risk.status})
+        with mock.patch("agents.ai.pipeline.call_json") as agents_called:
+            r = self.client.post(reverse("plan_recalculate", args=[plan.pk]), follow=True)
+        agents_called.assert_not_called()
+        run.refresh_from_db()
+        self.assertLess(run.total_score, old_total)
+        self.assertEqual(plan.runs.count(), 1)  # no new run was created
+        self.assertEqual(plan.health_snapshots.count(), 2)  # one chart point per Recalculate
+        self.assertContains(r, "Recalculated without running the agents")
+
+    def test_pressing_recalculate_twice_without_changes_adds_no_point(self):
+        plan = make_plan(self.user)
+        run_pipeline(plan)
+        self.client.post(reverse("plan_recalculate", args=[plan.pk]))
+        r = self.client.post(reverse("plan_recalculate", args=[plan.pk]), follow=True)
+        self.assertEqual(plan.health_snapshots.count(), 1)
+        self.assertContains(r, "Nothing has changed")
+
+    def test_rerun_does_not_add_a_chart_point(self):
+        plan = make_plan(self.user)
+        run_pipeline(plan)
+        self.client.post(reverse("plan_recalculate", args=[plan.pk]))
+        run_pipeline(plan)
+        self.assertEqual(plan.health_snapshots.count(), 1)
+
+    def test_recalculate_requires_a_run(self):
+        plan = make_plan(self.user)
+        r = self.client.post(reverse("plan_recalculate", args=[plan.pk]), follow=True)
+        self.assertContains(r, "Run the agents first")
 
     def test_add_task_and_signal_toggle(self):
         plan = make_plan(self.user)
@@ -137,3 +179,30 @@ class WorkflowTests(TestCase):
         r = self.client.get(reverse("transcript_download", args=[plan.pk, run.number]))
         self.assertEqual(r["Content-Type"], "application/json")
         self.assertTrue(r.json()["messages"])
+
+    def test_health_page_shows_recalculated_points_only(self):
+        plan = make_plan(self.user)
+        run_pipeline(plan)
+        r = self.client.get(reverse("plan_health", args=[plan.pk]))
+        self.assertContains(r, "No points yet")
+        self.client.post(reverse("plan_recalculate", args=[plan.pk]))
+        r = self.client.get(reverse("plan_health", args=[plan.pk]))
+        self.assertNotContains(r, "No points yet")
+        self.assertContains(r, "Calculation #1")
+        self.assertContains(r, "Recalculate")
+
+    def test_overview_has_rerun_button_and_run_history_and_health_has_recalculation_history(self):
+        plan = make_plan(self.user)
+        run_pipeline(plan)
+        run_pipeline(plan)
+        r = self.client.get(reverse("plan_overview", args=[plan.pk]))
+        self.assertContains(r, "Run history")
+        self.assertContains(r, "Re-run analysis")
+        self.assertContains(r, "#2")
+        self.client.post(reverse("plan_recalculate", args=[plan.pk]))
+        r = self.client.get(reverse("plan_health", args=[plan.pk]))
+        self.assertContains(r, "Recalculation history")
+        self.assertContains(r, 'action="%s"' % reverse("plan_recalculate", args=[plan.pk]))
+        self.assertContains(r, "Recalculate</button>")
+        self.assertNotContains(r, "Re-run analysis</button>")
+
